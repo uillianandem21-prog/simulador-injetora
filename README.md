@@ -16,11 +16,13 @@ App Android (APK) de treinamento que simula uma injetora de plástico de 150 t, 
   - Cabide: 1 cavidade, 2,0 mm, caminho de fluxo longo
 - Receita padrão calculada para cada combinação de material e molde (25 combinações)
 - Diagnóstico de 11 defeitos com causa e correção: falha, rebarba, rechupe, queima, degradação, umidade, empenamento, linhas de fluxo, contaminação, dosagem irregular e funil vazio
+- Sons da máquina sintetizados em tempo real (Web Audio, sem arquivos): bomba hidráulica que muda de tom com a pressão, chiado do fluxo hidráulico, motor da rosca acompanhando a rotação, estalos dos grânulos, travamento do molde, encosto do bico, extração pneumática, queda da peça, purga, contatores das resistências, ventilador do secador e alarmes
 - Curva de pressão, peso por ciclo, taxa de refugo e capacidade em peças por hora
 - Modo desafio: o processo é desajustado e o aluno precisa produzir 5 peças boas seguidas
 
 ## Estrutura
 - `web/index.html`: interface e modelo do processo (funciona offline)
+- `web/sound.js`: motor de áudio
 - `src3d/scene.js`: cena 3D; gere `web/scene3d.js` com `npx esbuild src3d/scene.js --bundle --minify --format=iife --outfile=web/scene3d.js` (requer `npm i three esbuild`)
 - `android/`: projeto Android nativo com WebView
 - `build.sh`: compila o APK com o Android SDK (build-tools 34), sem Gradle

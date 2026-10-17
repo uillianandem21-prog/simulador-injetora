@@ -2,7 +2,7 @@
 # Requer JAVA_HOME (JDK 17) e ANDROID_HOME com platforms;android-34 e build-tools;34.0.0
 set -e
 BT=$ANDROID_HOME/build-tools/34.0.0; AJ=$ANDROID_HOME/platforms/android-34/android.jar
-cp web/index.html web/scene3d.js android/assets/
+cp web/index.html web/scene3d.js web/sound.js android/assets/
 cd android && rm -rf build && mkdir -p build/gen build/obj build/flat
 $BT/aapt2 compile --dir res -o build/flat/res.zip
 $BT/aapt2 link -I $AJ --manifest AndroidManifest.xml -A assets -o build/base.apk --java build/gen --auto-add-overlay build/flat/res.zip

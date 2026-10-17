@@ -119,6 +119,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .mat{text-align:left;padding:10px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2)}
 .mat.on{border-color:var(--amb);box-shadow:inset 0 0 0 1px var(--amb)}
 .mat b{display:block;font-size:15px}
+.molds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mold{text-align:left;padding:10px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);display:flex;gap:10px;align-items:center}
+.mold.on{border-color:var(--amb);box-shadow:inset 0 0 0 1px var(--amb)}
+.mold svg{width:40px;height:40px;flex:none;color:var(--amb)}
+.mold b{display:block;font-size:14px}
+.mold small{color:var(--mut);font-size:11.5px}
 .mat small{color:var(--mut);font-size:11.5px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 td{padding:6px 0;border-top:1px solid var(--line)}
@@ -181,6 +187,7 @@ footer.ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0b0d0f;b
   <button data-t="temp">Temperaturas</button>
   <button data-t="qual">Qualidade</button>
   <button data-t="prod">Produção</button>
+  <button data-t="molde">Molde</button>
   <button data-t="mat">Material</button>
 </nav>
 
@@ -221,13 +228,19 @@ footer.ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0b0d0f;b
 
 <section class="tab" id="t-prod">
   <div class="card"><h3>Contadores</h3><div class="grid2" id="prodMet"></div></div>
-  <div class="card"><h3>Peso da peça por ciclo <span class="r">nominal 24,0 g</span></h3><canvas class="chart" id="chW" width="700" height="320"></canvas></div>
+  <div class="card"><h3>Peso da peça por ciclo <span class="r" id="nomTxt">% do nominal</span></h3><canvas class="chart" id="chW" width="700" height="320"></canvas></div>
   <div class="card"><h3>Defeitos acumulados</h3><div id="defCount"><p class="hint">Nenhum defeito registrado.</p></div></div>
   <div class="card">
     <h3>Treinamento</h3>
     <p class="hint" style="margin:0 0 10px">O desafio desajusta o processo de propósito. Descubra a causa e produza 5 peças boas seguidas.</p>
     <div class="row"><button class="btn amb" id="btnChal">Iniciar desafio</button><button class="btn" id="btnReset">Zerar contadores</button></div>
   </div>
+</section>
+
+<section class="tab" id="t-molde">
+  <div class="card"><h3>Selecione o molde</h3><div class="molds" id="molds"></div></div>
+  <div class="card"><h3>Ficha do molde <span class="r" id="moldName"></span></h3><p class="hint" id="moldDesc" style="margin:0 0 8px"></p><table id="moldTbl"></table></div>
+  <p class="hint">Ao trocar o molde, a receita é recalculada para o material atual. Cada molde muda a espessura, o número de cavidades, a área projetada e a dificuldade de preenchimento.</p>
 </section>
 
 <section class="tab" id="t-mat">
@@ -257,25 +270,37 @@ footer.ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0b0d0f;b
 "use strict";
 /* ================= MATERIAIS ================= */
 const MAT={
-  PP:{n:'Polipropileno',min:200,max:260,ideal:230,deg:290,mMin:20,mMax:60,mIdeal:40,visc:1.0,dry:false,freeze:4,cool:12,col:'#e9e4d4',
+  PP:{dens:0.9,n:'Polipropileno',min:200,max:260,ideal:230,deg:290,mMin:20,mMax:60,mIdeal:40,visc:1.0,dry:false,freeze:4,cool:12,col:'#e9e4d4',
       rec:{z1:190,z2:210,z3:225,z4:230,mold:40,dose:45,switchover:8,speed:70,pInj:900,pHold:450,tHold:5,tCool:14,rpm:120,back:60,clamp:80}},
-  PEAD:{n:'Polietileno alta dens.',min:200,max:260,ideal:230,deg:300,mMin:20,mMax:50,mIdeal:30,visc:1.1,dry:false,freeze:4.5,cool:13,col:'#f2f2ee',
+  PEAD:{dens:0.95,n:'Polietileno alta dens.',min:200,max:260,ideal:230,deg:300,mMin:20,mMax:50,mIdeal:30,visc:1.1,dry:false,freeze:4.5,cool:13,col:'#f2f2ee',
       rec:{z1:190,z2:210,z3:225,z4:230,mold:30,dose:45,switchover:8,speed:70,pInj:950,pHold:480,tHold:5.5,tCool:15,rpm:110,back:60,clamp:80}},
-  ABS:{n:'Acrilonitrila butadieno estireno',min:220,max:260,ideal:240,deg:280,mMin:50,mMax:80,mIdeal:60,visc:1.3,dry:true,freeze:5,cool:10,col:'#3c6fd1',
+  ABS:{dens:1.05,n:'Acrilonitrila butadieno estireno',min:220,max:260,ideal:240,deg:280,mMin:50,mMax:80,mIdeal:60,visc:1.3,dry:true,freeze:5,cool:10,col:'#3c6fd1',
       rec:{z1:210,z2:225,z3:235,z4:240,mold:60,dose:45,switchover:8,speed:60,pInj:1100,pHold:600,tHold:6,tCool:12,rpm:90,back:70,clamp:100}},
-  PA6:{n:'Poliamida 6 (náilon)',min:240,max:280,ideal:260,deg:300,mMin:60,mMax:90,mIdeal:80,visc:0.8,dry:true,freeze:3.5,cool:9,col:'#efe6c8',
+  PA6:{dens:1.13,n:'Poliamida 6 (náilon)',min:240,max:280,ideal:260,deg:300,mMin:60,mMax:90,mIdeal:80,visc:0.8,dry:true,freeze:3.5,cool:9,col:'#efe6c8',
       rec:{z1:230,z2:245,z3:255,z4:260,mold:80,dose:45,switchover:8,speed:80,pInj:900,pHold:500,tHold:4,tCool:11,rpm:100,back:60,clamp:80}},
-  PC:{n:'Policarbonato',min:280,max:320,ideal:300,deg:340,mMin:80,mMax:110,mIdeal:90,visc:1.8,dry:true,freeze:6,cool:8,col:'#c9e3ec',
+  PC:{dens:1.2,n:'Policarbonato',min:280,max:320,ideal:300,deg:340,mMin:80,mMax:110,mIdeal:90,visc:1.8,dry:true,freeze:6,cool:8,col:'#c9e3ec',
       rec:{z1:270,z2:285,z3:295,z4:300,mold:90,dose:45,switchover:8,speed:50,pInj:1400,pHold:800,tHold:7,tCool:11,rpm:80,back:70,clamp:120}}
 };
-const PARTW=24.0; // g nominal
-const AREA_T=0.1224; // t por bar de pressão na cavidade (área projetada 120 cm²)
-const VOL_STROKE=36; // mm de curso para preencher 100% da cavidade
+/* ================= MOLDES ================= */
+// vol: cm³ por cavidade · runner: cm³ do canal · area: cm² projetada total · t: espessura mm
+const MOLD={
+  copo:{n:'Copo',d:'Copo de parede média, 1 cavidade, injeção direta pelo fundo.',cav:1,vol:26.7,runner:0.5,area:120,t:2.5,flow:1.0,speedF:1.0,burnV:125,minV:20,sinkHf:0.6,fillMin:0.985},
+  tampa:{n:'Tampa de rosca',d:'Tampa fina com recartilhado, 4 cavidades com canal frio em cruz. Pede injeção rápida.',cav:4,vol:3.9,runner:3.0,area:70,t:1.2,flow:1.3,speedF:1.6,burnV:150,minV:40,sinkHf:0.5,fillMin:0.98},
+  caixa:{n:'Caixa organizadora',d:'Peça grande de 1 cavidade. Exige muita força de fechamento e dosagem longa.',cav:1,vol:66,runner:1.0,area:240,t:3.0,flow:1.1,speedF:1.0,burnV:120,minV:20,sinkHf:0.7,fillMin:0.985},
+  engrenagem:{n:'Engrenagem',d:'Peça técnica espessa, 2 cavidades. Tolerância apertada e propensa a rechupe.',cav:2,vol:6.7,runner:1.5,area:30,t:4.0,flow:0.9,speedF:0.8,burnV:110,minV:15,sinkHf:0.8,fillMin:0.99},
+  cabide:{n:'Cabide',d:'Peça longa e fina, 1 cavidade. Caminho de fluxo grande: falha nas pontas é comum.',cav:1,vol:31,runner:0.8,area:160,t:2.0,flow:1.7,speedF:1.4,burnV:145,minV:35,sinkHf:0.55,fillMin:0.985}
+};
+const MAX_CLAMP=150;
+const mdOf=k=>MOLD[k]||MOLD.copo;
+const volStroke=md=>1.35*(md.vol*md.cav+md.runner);   // mm de curso para encher a injeção inteira
+const areaT=md=>md.area*0.00102;                     // t por bar na cavidade
+const nominal=(mk,dk)=>mdOf(dk).vol*MAT[mk].dens;     // g por peça
+const shotW=(mk,dk)=>{const md=mdOf(dk);return (md.vol*md.cav+md.runner)*MAT[mk].dens};
 
 /* ================= PARÂMETROS ================= */
 const P={
-  dose:{l:'Curso de dosagem',h:'volume de material à frente da rosca',u:'mm',min:10,max:80,st:0.5},
-  switchover:{l:'Ponto de comutação',h:'posição da rosca que passa para recalque',u:'mm',min:0,max:30,st:0.5},
+  dose:{l:'Curso de dosagem',h:'volume de material à frente da rosca',u:'mm',min:10,max:150,st:0.5},
+  switchover:{l:'Ponto de comutação',h:'posição da rosca que passa para recalque',u:'mm',min:0,max:40,st:0.5},
   speed:{l:'Velocidade de injeção',u:'mm/s',min:5,max:160,st:1},
   pInj:{l:'Pressão de injeção (limite)',u:'bar',min:200,max:2000,st:10},
   pHold:{l:'Pressão de recalque',u:'bar',min:0,max:1500,st:10},
@@ -314,7 +339,7 @@ const DEF={
 const LS='injetora.v1';
 function deepClone(o){return JSON.parse(JSON.stringify(o))}
 const S={
-  mat:'PP',set:deepClone(MAT.PP.rec),act:{z1:25,z2:25,z3:25,z4:25,mold:25},
+  mat:'PP',mold:'copo',set:deepClone(MAT.PP.rec),act:{z1:25,z2:25,z3:25,z4:25,mold:25},
   heat:false,dryer:false,dryProg:0,contam:0,hopper:100,
   mode:'semi',auto:false,stopReq:false,estop:false,door:true,simSpeed:1,
   platen:0,unit:0,screw:0,fill:0,partHeat:0,eject:-1,purge:0,
@@ -322,8 +347,8 @@ const S={
   stats:{cycles:0,good:0,bad:0,weights:[],defs:{},t0:null,tProd:0},
   chal:null
 };
-try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s){S.mat=s.mat||S.mat;Object.assign(S.set,s.set||{});if(s.stats)S.stats=s.stats;S.dryProg=s.dryProg||0;S.hopper=s.hopper??100}}catch(e){}
-function save(){try{localStorage.setItem(LS,JSON.stringify({mat:S.mat,set:S.set,stats:S.stats,dryProg:S.dryProg,hopper:S.hopper}))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s){S.mat=s.mat||S.mat;S.mold=MOLD[s.mold]?s.mold:'copo';Object.assign(S.set,s.set||{});if(s.stats)S.stats=s.stats;S.dryProg=s.dryProg||0;S.hopper=s.hopper??100}}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify({mat:S.mat,mold:S.mold,set:S.set,stats:S.stats,dryProg:S.dryProg,hopper:S.hopper}))}catch(e){}}
 
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -331,46 +356,67 @@ const fmt=(v,d=1)=>Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,max
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
 
 /* ================= MODELO DE PROCESSO ================= */
-function meltTemp(){const a=S.act,s=S.set;return 0.15*a.z2+0.3*a.z3+0.55*a.z4+s.speed*0.05+s.back*0.03+s.rpm*0.01}
-function evaluate(){
-  const m=MAT[S.mat],s=S.set,melt=meltTemp(),moldT=S.act.mold;
+function meltTemp(){return meltOf(S.act,S.set)}
+function meltOf(a,s){return 0.15*a.z2+0.3*a.z3+0.55*a.z4+s.speed*0.05+s.back*0.03+s.rpm*0.01}
+function evalCore(s,act,mk,dk,env){
+  const m=MAT[mk],md=mdOf(dk),melt=meltOf(act,s),moldT=act.mold,th=md.t/2.5;
   const viscEff=m.visc*Math.exp(-(melt-m.ideal)/35)*(1+Math.max(0,m.mMin-moldT)/100);
-  const reqP=550*viscEff*Math.pow(s.speed/60,0.35);
+  const reqP=550*viscEff*md.flow*Math.pow(s.speed/60,0.35);
   const pRatio=s.pInj/reqP;
+  const VS=volStroke(md);
   const strokeInj=Math.max(0,s.dose-s.switchover);
-  const volFill=strokeInj/VOL_STROKE;
+  const volFill=strokeInj/VS;
   let fillInj=Math.min(volFill,pRatio>=1?1:Math.pow(pRatio,1.5));
-  const freeze=m.freeze*(1+(moldT-m.mIdeal)/100);
+  const freeze=m.freeze*Math.pow(th,1.6)*(1+(moldT-m.mIdeal)/100);
   const hf=Math.min(1,s.pHold/(0.5*reqP))*Math.min(1,s.tHold/freeze);
-  const cushion=Math.max(0,s.switchover-4*hf);
+  const cushion=Math.max(0,s.switchover-0.11*VS*hf);
   let feedOk=true;
-  if(S.hopper<1){fillInj=Math.min(fillInj,0.3);feedOk=false}
+  if(env.hopper<1){fillInj=Math.min(fillInj,0.3);feedOk=false}
   let fill=fillInj>=0.9?Math.min(1,fillInj+(cushion>0?0.045*hf:0.01)):fillInj+0.01;
   const effSpeed=s.speed*Math.min(1,pRatio);
   const pPeak=Math.min(s.pInj,reqP*(volFill>1?1+(volFill-1)*3:1));
   const overpack=Math.max(0,volFill-1);
   const cavP=Math.max(0.45*Math.min(s.pInj,reqP)*(1+overpack*4),0.6*s.pHold*Math.min(1,fill));
-  const forceReq=cavP*AREA_T;
-  const reqCool=m.cool*(1+(moldT-m.mIdeal)/120)*(1+(melt-m.ideal)/300);
+  const forceReq=cavP*areaT(md);
+  const reqCool=m.cool*th*th*(1+(moldT-m.mIdeal)/120)*(1+(melt-m.ideal)/300);
   const doseRate=(s.rpm/10)*(1-s.back/250*0.5);
   const tDose=s.dose/Math.max(0.5,doseRate);
   const d=[];
-  const feedHot=S.act.z1>m.min-5;
+  const feedHot=act.z1>m.min-5;
   if(!feedOk)d.push('vazio');
-  if(fill<0.985)d.push('falha');
+  if(fill<md.fillMin)d.push('falha');
   if(forceReq>s.clamp*0.92||(melt>m.max+10&&cavP>250&&forceReq>s.clamp*0.6))d.push('rebarba');
-  if(fill>=0.985&&(hf<0.6||cushion<1))d.push('rechupe');
-  if(s.speed>125||melt>m.deg-10)d.push('queima');
+  if(fill>=md.fillMin&&(hf<md.sinkHf||cushion<1))d.push('rechupe');
+  if(s.speed>md.burnV||melt>m.deg-10)d.push('queima');
   if(melt>m.deg)d.push('degradacao');
-  if(m.dry&&S.dryProg<100)d.push('umidade');
+  if(m.dry&&env.dryProg<100)d.push('umidade');
   if(s.tCool<reqCool*0.8||moldT>m.mMax+8)d.push('empenamento');
-  if(melt<m.min||moldT<m.mMin-5||s.speed<20)d.push('fluxo');
-  if(S.contam>0)d.push('contaminacao');
+  if(melt<m.min||moldT<m.mMin-5||s.speed<md.minV)d.push('fluxo');
+  if(env.contam>0)d.push('contaminacao');
   if(feedHot)d.push('dosagem');
-  let w=PARTW*Math.min(1,fill)*(1+0.015*(hf-0.7))*(1+overpack*0.02);
-  w*=1+(Math.random()-0.5)*(feedHot?0.04:0.004);
+  const nom=nominal(mk,dk);
+  let w=nom*Math.min(1,fill)*(1+0.015*(hf-0.7))*(1+overpack*0.02);
+  if(env.noise)w*=1+(Math.random()-0.5)*(feedHot?0.04:0.004);
   const tInj=strokeInj/Math.max(1,effSpeed);
-  return {melt,moldT,viscEff,reqP,pRatio,volFill,fillInj,fill,hf,cushion,forceReq,cavP,pPeak,reqCool,tDose,tInj,freeze,w,defects:d};
+  return {melt,moldT,viscEff,reqP,pRatio,volFill,fillInj,fill,hf,cushion,forceReq,cavP,pPeak,reqCool,tDose,tInj,freeze,w,nom,cav:md.cav,VS,defects:d};
+}
+function evaluate(){return evalCore(S.set,S.act,S.mat,S.mold,{hopper:S.hopper,dryProg:S.dryProg,contam:S.contam,noise:true})}
+const r10=v=>Math.round(v/10)*10, r05=v=>Math.round(v*2)/2, r01=v=>Math.round(v*10)/10;
+function recipe(mk,dk){
+  const m=MAT[mk],md=mdOf(dk),r=deepClone(m.rec),th=md.t/2.5,VS=volStroke(md);
+  r.switchover=clamp(r05(0.22*VS),4,40);
+  r.dose=clamp(r05(VS+r.switchover+1),10,150);
+  r.speed=clamp(Math.round(r.speed*md.speedF),5,160);
+  r.tHold=r01(m.freeze*Math.pow(th,1.6)*1.25);
+  r.tCool=r05(m.cool*th*th*1.15);
+  const env={hopper:100,dryProg:100,contam:0,noise:false};
+  r.clamp=MAX_CLAMP;
+  let e=evalCore(r,r,mk,dk,env);
+  r.pInj=clamp(r10(Math.max(e.reqP*1.5,600)),200,2000);
+  r.pHold=clamp(r10(e.reqP*0.8),0,1500);
+  e=evalCore(r,r,mk,dk,env);
+  r.clamp=clamp(Math.ceil(e.forceReq*1.25/5)*5,20,MAX_CLAMP);
+  return r;
 }
 function zonesReady(){return ZONES.every(z=>Math.abs(S.act[z]-S.set[z])<=15)}
 function interlocks(){
@@ -401,11 +447,11 @@ function startCycle(){
 }
 function endCycle(){
   const c=S.cyc,R=c.R,st=S.stats;
-  st.cycles++;S.hopper=Math.max(0,S.hopper-0.6);
+  st.cycles++;S.hopper=Math.max(0,S.hopper-shotW(S.mat,S.mold)*0.025);
   const ok=R.defects.length===0;
-  ok?st.good++:st.bad++;
+  ok?st.good+=R.cav:st.bad+=R.cav;
   R.defects.forEach(k=>st.defs[k]=(st.defs[k]||0)+1);
-  st.weights.push(+R.w.toFixed(2));if(st.weights.length>60)st.weights.shift();
+  st.weights.push(+(R.w/R.nom*100).toFixed(2));if(st.weights.length>60)st.weights.shift();
   st.tProd+=c.total;
   if(S.contam>0)S.contam--;
   S.last={...R,ok,cycleTime:c.total,curve:S.curve.slice()};
@@ -522,17 +568,43 @@ function buildMats(){
   $('mats').querySelectorAll('.mat').forEach(b=>b.onclick=()=>selectMat(b.dataset.k));
   renderMatInfo();
 }
+const MICON={
+  copo:'<path d="M10 8h20l-3 26H13z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>',
+  tampa:'<g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="6"/><circle cx="28" cy="12" r="6"/><circle cx="12" cy="28" r="6"/><circle cx="28" cy="28" r="6"/></g><path d="M18 12h4M18 28h4M12 18v4M28 18v4" stroke="currentColor" stroke-width="2"/>',
+  caixa:'<path d="M6 12h28v20H6z M6 12l5-5h18l5 5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>',
+  engrenagem:'<g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="20" cy="20" r="9"/><circle cx="20" cy="20" r="3"/><path d="M20 5v5M20 30v5M5 20h5M30 20h5M9.4 9.4l3.5 3.5M27.1 27.1l3.5 3.5M9.4 30.6l3.5-3.5M27.1 12.9l3.5-3.5"/></g>',
+  cabide:'<path d="M20 15c0-4 6-4 6-8s-6-4-6 0M20 15L4 31h32z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
+};
+function buildMolds(){
+  $('molds').innerHTML=Object.entries(MOLD).map(([k,d])=>`<button class="mold${k===S.mold?' on':''}" data-k="${k}"><svg viewBox="0 0 40 40" aria-hidden="true">${MICON[k]}</svg><span><b>${d.n}</b><small>${d.cav} cavidade${d.cav>1?'s':''} · ${fmt(d.t,1)} mm</small></span></button>`).join('');
+  $('molds').querySelectorAll('.mold').forEach(b=>b.onclick=()=>selectMold(b.dataset.k));
+  renderMoldInfo();
+}
+function renderMoldInfo(){
+  const d=mdOf(S.mold),r=recipe(S.mat,S.mold);
+  $('moldName').textContent=d.n;$('moldDesc').textContent=d.d;
+  $('moldTbl').innerHTML=`<tr><td>Cavidades</td><td>${d.cav}</td></tr><tr><td>Peso por peça (${S.mat})</td><td>${fmt(nominal(S.mat,S.mold),1)} g</td></tr><tr><td>Peso da injeção com canal</td><td>${fmt(shotW(S.mat,S.mold),1)} g</td></tr><tr><td>Espessura de parede</td><td>${fmt(d.t,1)} mm</td></tr><tr><td>Área projetada</td><td>${d.area} cm²</td></tr><tr><td>Curso para encher</td><td>${fmt(volStroke(d),1)} mm</td></tr><tr><td>Força recomendada (${S.mat})</td><td>${r.clamp} t</td></tr><tr><td>Resfriamento recomendado</td><td>${fmt(r.tCool,1)} s</td></tr><tr><td>Velocidade máxima sem queima</td><td>${d.burnV} mm/s</td></tr>`;
+  renderMatInfo&&$('hdrMat')&&($('hdrMat').textContent=S.mat+' · '+d.n+' · '+fmt(nominal(S.mat,S.mold),1)+' g');
+}
+function selectMold(k){
+  if(k===S.mold)return;
+  if(S.cyc||S.anim){toast('Aguarde o ciclo terminar para trocar o molde');return}
+  S.mold=k;S.set=recipe(S.mat,k);syncParams();buildMolds();renderMatInfo();save();
+  if(window.M3D&&M3D.ok)M3D.setMold(k,MOLD[k]);
+  S.last=null;renderQual();renderProd();
+  toast('Molde '+MOLD[k].n+' montado. Receita recalculada.');
+}
 function selectMat(k){
   if(k===S.mat)return;
   if(S.cyc||S.anim){toast('Aguarde o ciclo terminar');return}
   const hot=S.act.z3>120;
   S.mat=k;S.dryProg=0;S.dryer=false;S.hopper=100;S.contam=hot||S.stats.cycles>0?3:0;
-  S.set=deepClone(MAT[k].rec);syncParams();buildMats();save();
+  S.set=recipe(k,S.mold);syncParams();buildMats();buildMolds();save();if(window.M3D&&M3D.ok)M3D.setMold(S.mold,MOLD[S.mold]);
   toast('Material '+k+' carregado com a receita padrão'+(S.contam?'. Purgue o canhão 3 vezes.':''));
 }
 function renderMatInfo(){
   const m=MAT[S.mat];
-  $('hdrMat').textContent=S.mat+' · '+m.n;
+  $('hdrMat').textContent=S.mat+' · '+mdOf(S.mold).n+' · '+fmt(nominal(S.mat,S.mold),1)+' g';
   $('matTbl').innerHTML=`<tr><td>Temperatura da massa</td><td>${m.min}–${m.max} °C (ideal ${m.ideal})</td></tr><tr><td>Degradação a partir de</td><td>${m.deg} °C</td></tr><tr><td>Temperatura do molde</td><td>${m.mMin}–${m.mMax} °C</td></tr><tr><td>Secagem obrigatória</td><td>${m.dry?'Sim':'Não'}</td></tr><tr><td>Resfriamento de referência</td><td>${m.cool} s</td></tr><tr><td>Viscosidade relativa</td><td>${fmt(m.visc,1)}×</td></tr>`;
   $('winTxt').textContent=`Janela do ${S.mat}: massa ${m.min}–${m.max} °C, molde ${m.mMin}–${m.mMax} °C. A temperatura da massa é estimada pelas zonas 2, 3 e bico, mais o calor de cisalhamento.`;
 }
@@ -557,24 +629,24 @@ $('btnES').onclick=()=>{
   else{S.estop=false;toast('Máquina rearmada')}
 };
 $('manual').onclick=e=>{const b=e.target.closest('[data-m]');if(b)runAnim(b.dataset.m)};
-$('btnRecipe').onclick=()=>{S.set=deepClone(MAT[S.mat].rec);syncParams();save();toast('Receita padrão do '+S.mat+' carregada')};
+$('btnRecipe').onclick=()=>{S.set=recipe(S.mat,S.mold);syncParams();save();toast('Receita padrão: '+S.mat+' · '+mdOf(S.mold).n)};
 $('btnDry').onclick=()=>{if(!MAT[S.mat].dry){toast(S.mat+' não precisa de secagem');return}if(S.dryProg>=100){toast('Material já está seco');return}S.dryer=!S.dryer};
 $('btnFill').onclick=()=>{S.hopper=100;save();toast('Funil abastecido')};
 $('btnReset').onclick=()=>{S.stats={cycles:0,good:0,bad:0,weights:[],defs:{},t0:null,tProd:0};S.last=null;save();renderQual();renderProd();toast('Contadores zerados')};
 $('btnChal').onclick=()=>{
   if(S.chal){S.chal=null;toast('Desafio cancelado');return}
-  const m=MAT[S.mat],s=deepClone(m.rec);
+  const m=MAT[S.mat],base=recipe(S.mat,S.mold),s=deepClone(base);
   const faults=[
     ()=>{s.pInj=Math.round(s.pInj*0.45/10)*10},
-    ()=>{s.dose=36},
-    ()=>{s.clamp=30},
-    ()=>{s.tHold=0.8},
-    ()=>{s.speed=145},
-    ()=>{s.tCool=4},
+    ()=>{s.dose=r05(base.dose-0.15*volStroke(mdOf(S.mold)))},
+    ()=>{s.clamp=Math.max(20,Math.round(base.clamp*0.35/5)*5)},
+    ()=>{s.tHold=r01(base.tHold*0.15)},
+    ()=>{s.speed=Math.min(160,mdOf(S.mold).burnV+15)},
+    ()=>{s.tCool=r05(base.tCool*0.3)},
     ()=>{s.z4=m.deg+15;s.z3=m.deg+5},
     ()=>{s.z2=m.min-30;s.z3=m.min-25;s.z4=m.min-20},
     ()=>{s.z1=m.max},
-    ()=>{s.switchover=1;s.dose=s.dose-7}
+    ()=>{s.dose=s.dose-s.switchover+1;s.switchover=1}
   ];
   const a=Math.floor(Math.random()*faults.length);let b=Math.floor(Math.random()*faults.length);if(b===a)b=(b+3)%faults.length;
   faults[a]();if(Math.random()<0.6)faults[b]();
@@ -645,7 +717,9 @@ function renderQual(){
     ['Resfr. necessário',fmt(L.reqCool,1)+' s',s.tCool<L.reqCool*0.8?'bad':'ok'],
     ['Tempo de dosagem',fmt(L.tDose,1)+' s',L.tDose>s.tCool?'warn':'ok'],
     ['Congelamento do ponto de injeção',fmt(L.freeze,1)+' s',''],
-    ['Tempo de injeção',fmt(L.tInj,2)+' s','']
+    ['Tempo de injeção',fmt(L.tInj,2)+' s',''],
+    ['Peças por ciclo',L.cav+(L.cav>1?' cavidades':' cavidade'),''],
+    ['Peso / nominal',fmt(L.w,2)+' / '+fmt(L.nom,2)+' g',L.fill>=mdOf(S.mold).fillMin?'ok':'bad']
   ];
   $('diag').innerHTML=mets.map(([a,b,c])=>`<div class="met ${c}"><small>${a}</small><b>${b}</b></div>`).join('');
   drawCurve(L.curve);
@@ -667,18 +741,19 @@ function drawCurve(pts){
 }
 function drawWeights(){
   const {ctx,W,H}=setupChart($('chW'));const pl=70,pb=36,pt=14,pr=14;const ws=S.stats.weights;
-  const lo=Math.min(20,...ws)-0.5,hi=Math.max(25,...ws)+0.3;
+  const lo=Math.min(90,...ws)-1,hi=Math.max(103,...ws)+0.5;
   const X=i=>pl+(W-pl-pr)*(ws.length<2?0.5:i/(ws.length-1)),Y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
   ctx.strokeStyle='#2a3137';ctx.fillStyle='#5d666e';
   for(let i=0;i<=4;i++){const v=lo+(hi-lo)*(1-i/4),y=Y(v);ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();ctx.textAlign='right';ctx.fillText(fmt(v,1),pl-8,y+7)}
-  ctx.fillStyle='rgba(60,207,122,.10)';ctx.fillRect(pl,Y(PARTW*1.01),W-pl-pr,Y(PARTW*0.985)-Y(PARTW*1.01));
+  const fm=mdOf(S.mold).fillMin*100;ctx.fillStyle='rgba(60,207,122,.10)';ctx.fillRect(pl,Y(101),W-pl-pr,Y(fm)-Y(101));
   if(!ws.length){ctx.textAlign='center';ctx.fillText('Sem dados',W/2,H/2);return}
   ctx.beginPath();ws.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));ctx.strokeStyle='#4aa8ff';ctx.lineWidth=3;ctx.stroke();
-  ws.forEach((v,i)=>{ctx.beginPath();ctx.arc(X(i),Y(v),5,0,7);ctx.fillStyle=v>=PARTW*0.985?'#3ccf7a':'#ef4b4b';ctx.fill()});
+  ws.forEach((v,i)=>{ctx.beginPath();ctx.arc(X(i),Y(v),5,0,7);ctx.fillStyle=v>=fm?'#3ccf7a':'#ef4b4b';ctx.fill()});
 }
 function renderProd(){
   const st=S.stats,rate=st.cycles?st.bad/st.cycles*100:0,avg=st.cycles?st.tProd/st.cycles:0;
-  const mets=[['Ciclos',st.cycles,''],['Taxa de refugo',fmt(rate,1)+' %',rate>5?'bad':st.cycles?'ok':''],['Peças boas',st.good,'ok'],['Refugo',st.bad,st.bad?'bad':''],['Ciclo médio',avg?fmt(avg,1)+' s':'–',''],['Capacidade',avg?Math.round(3600/avg)+' pç/h':'–','']];
+  const mets=[['Ciclos',st.cycles,''],['Taxa de refugo',fmt(rate,1)+' %',rate>5?'bad':st.cycles?'ok':''],['Peças boas',st.good,'ok'],['Refugo',st.bad,st.bad?'bad':''],['Ciclo médio',avg?fmt(avg,1)+' s':'–',''],['Capacidade',avg?Math.round(3600/avg*mdOf(S.mold).cav)+' pç/h':'–','']];
+  $('nomTxt').textContent='% do nominal ('+fmt(nominal(S.mat,S.mold),1)+' g)';
   $('prodMet').innerHTML=mets.map(([a,b,c])=>`<div class="met ${c}"><small>${a}</small><b>${b}</b></div>`).join('');
   const d=Object.entries(st.defs).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   const mx=d.length?d[0][1]:1;
@@ -695,7 +770,9 @@ function loop(now){
   uiT+=raw;if(uiT>0.12){uiT=0;renderLive()}
   requestAnimationFrame(loop);
 }
-buildParams();buildPhases();buildMats();renderQual();renderProd();renderLive();
+if(!localStorage.getItem(LS))S.set=recipe(S.mat,S.mold);
+if(has3d)M3D.setMold(S.mold,MOLD[S.mold]);
+buildParams();buildPhases();buildMats();buildMolds();renderQual();renderProd();renderLive();
 requestAnimationFrame(loop);
 setInterval(save,5000);
 </script>

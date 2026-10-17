@@ -84,29 +84,24 @@ function build() {
   R.mov = new THREE.Group(); scene.add(R.mov);
   mesh(rbox(0.7, 3.8, 3.8), plate, 0, Y0 + 0.1, 0, R.mov);
   R.moldMovMat = cutStd('#8e99a2', 0.32, 0.75);
-  mesh(new THREE.BoxGeometry(1.2, 2.6, 2.6), R.moldMovMat, 0.95, Y0, 0, R.mov);
-  mesh(new THREE.BoxGeometry(0.05, 2.6, 2.6), std('#6b757d', 0.4, 0.7), 1.53, Y0, 0, R.mov, false);
-  // macho (núcleo) no lado móvel
-  mesh(cylX(0.58, 0.9, 28), cutStd('#a7b1b9', 0.25, 0.85), 1.55 + 0.0, Y0, 0, R.mov);
+  R.moldMov = mesh(new THREE.BoxGeometry(1.2, 2.6, 2.6), R.moldMovMat, 0.95, Y0, 0, R.mov);
+  R.moldMovFace = mesh(new THREE.BoxGeometry(0.05, 2.6, 2.6), std('#6b757d', 0.4, 0.7), 1.53, Y0, 0, R.mov, false);
+  R.coreMat = cutStd('#a7b1b9', 0.25, 0.85);
+  R.coreG = new THREE.Group(); R.mov.add(R.coreG);
   // mangueiras de refrigeração
   const hoseB = std('#2c7be5', 0.5, 0.1), hoseR = std('#e5484d', 0.5, 0.1);
   [[0.7, hoseB], [1.2, hoseR]].forEach(([x, m]) => mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 12), m, x, Y0 + 1.65, 0.7, R.mov));
   // placa fixa + molde fixo
   R.platFixMat = cutStd('#56616a', 0.45, 0.55);
   mesh(new THREE.BoxGeometry(0.8, 4.2, 4.0), R.platFixMat, 0.4, Y0 + 0.2, 0);
-  mesh(new THREE.BoxGeometry(1.2, 2.6, 2.6), cutStd('#8e99a2', 0.32, 0.75), -0.6, Y0, 0);
+  R.moldFix = mesh(new THREE.BoxGeometry(1.2, 2.6, 2.6), cutStd('#8e99a2', 0.32, 0.75), -0.6, Y0, 0);
   [[-0.9, hoseB], [-0.35, hoseR]].forEach(([x, m]) => mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 12), m, x, Y0 + 1.65, 0.7));
   mesh(cylX(0.32, 0.12, 24), chrome, 0.86, Y0, 0); // anel de centragem
 
-  // ---- peça (copo) ----
+  // ---- peça (montada por molde) ----
   R.partG = new THREE.Group(); scene.add(R.partG);
-  const prof = [[0, 0], [0.7, 0], [0.72, 0.05], [0.72, 1.3], [0.62, 1.3], [0.6, 1.25], [0.6, 0.1], [0, 0.1]].map(p => new THREE.Vector2(p[0], p[1]));
-  const cupG = new THREE.LatheGeometry(prof, 40); cupG.rotateZ(Math.PI / 2); // eixo -X, fundo na origem
   R.partMat = std('#e9e4d4', 0.38, 0.0, { emissive: new THREE.Color('#ff6a00'), emissiveIntensity: 0 });
-  R.part = mesh(cupG, R.partMat, 0, 0, 0, R.partG);
-  R.sprue = mesh(cylX0(0.09, 1.32, 12), R.partMat, 0, 0, 0, R.partG);
-  R.flash = mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.025, 40).rotateZ(Math.PI / 2), R.partMat, -0.7, 0, 0, R.partG, false);
-  R.burn = mesh(new THREE.TorusGeometry(0.67, 0.045, 8, 40).rotateY(Math.PI / 2), std('#1a120c', 0.9, 0), -1.29, 0, 0, R.partG, false);
+  R.burnMat = std('#1a120c', 0.9, 0);
 
   // ---- unidade de injeção ----
   R.inj = new THREE.Group(); scene.add(R.inj);
@@ -199,9 +194,113 @@ function placeLabel(key, x, y, z, text, show = true) {
   if (e._t !== text) { e.textContent = text; e._t = text; }
 }
 
+// ======== peças por molde ========
+// Cada construtor devolve { fill:[{o,mode}], partX, flash:[h,w], burn:[[x,y,z]], cores:[mesh...], ms }
+function lathe(prof, seg = 40) { const g = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg); g.rotateZ(Math.PI / 2); return g; }
+function runnerY(len, x, y = 0, z = 0, par) { return mesh(new THREE.CylinderGeometry(0.055, 0.055, len, 10), R.partMat, x, y, z, par); }
+function runnerZ(len, x, y = 0, z = 0, par) { const g = new THREE.CylinderGeometry(0.055, 0.055, len, 10); g.rotateX(Math.PI / 2); return mesh(g, R.partMat, x, y, z, par); }
+function gearShape(ro, ri, n, hole) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2, st = Math.PI * 2 / n;
+    const pts = [[ri, a0], [ro, a0 + st * 0.18], [ro, a0 + st * 0.5], [ri, a0 + st * 0.68]];
+    pts.forEach(([r, a], j) => { const x = Math.cos(a) * r, y = Math.sin(a) * r; (i === 0 && j === 0) ? sh.moveTo(x, y) : sh.lineTo(x, y); });
+  }
+  sh.closePath();
+  const h = new THREE.Path(); h.absarc(0, 0, hole, 0, Math.PI * 2, true); sh.holes.push(h);
+  return sh;
+}
+const BUILD = {
+  copo(g) {
+    const cup = mesh(lathe([[0, 0], [0.7, 0], [0.72, 0.05], [0.72, 1.3], [0.62, 1.3], [0.6, 1.25], [0.6, 0.1], [0, 0.1]]), R.partMat, 0, 0, 0, g);
+    const core = new THREE.Mesh(cylX(0.58, 0.9, 28), R.coreMat); core.position.set(1.55, Y0, 0); core.castShadow = true;
+    const burn = mesh(new THREE.TorusGeometry(0.67, 0.045, 8, 40).rotateY(Math.PI / 2), R.burnMat, -1.29, 0, 0, g, false);
+    return { fill: [{ o: cup, mode: 'x' }], partX: -0.5, flash: [1.96, 1.96], burnMeshes: [burn], cores: [core], ms: 2.6 };
+  },
+  tampa(g) {
+    const fill = [], cores = [], burns = [];
+    const capG = lathe([[0, 0], [0.4, 0], [0.42, 0.03], [0.42, 0.35], [0.36, 0.35], [0.34, 0.31], [0.34, 0.06], [0, 0.06]], 32);
+    const knG = new THREE.BoxGeometry(0.28, 0.035, 0.035);
+    [[0.62, 0.62], [0.62, -0.62], [-0.62, 0.62], [-0.62, -0.62]].forEach(([y, z]) => {
+      const cap = mesh(capG, R.partMat, 0, y, z, g);
+      for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; const k = mesh(knG, R.partMat, -0.18, Math.cos(a) * 0.425, Math.sin(a) * 0.425, cap, false); }
+      fill.push({ o: cap, mode: 'x' });
+      const c = new THREE.Mesh(cylX(0.32, 0.4, 24), R.coreMat); c.position.set(1.62, Y0 + y, z); cores.push(c);
+      burns.push(mesh(new THREE.TorusGeometry(0.39, 0.03, 6, 28).rotateY(Math.PI / 2), R.burnMat, -0.34, y, z, g, false));
+    });
+    runnerY(1.24, -0.03, 0, 0, g); runnerZ(1.24, -0.03, 0, 0, g);
+    return { flat: true, fill, partX: -0.85, flash: [2.3, 2.3], burnMeshes: burns, cores, ms: 2.45 };
+  },
+  caixa(g) {
+    const box = new THREE.Group(); g.add(box);
+    const D = 0.95, H = 2.0, W = 1.5, t = 0.07;
+    mesh(new THREE.BoxGeometry(t, H, W), R.partMat, -t / 2, 0, 0, box);
+    [[H / 2 - t / 2, 0, D, t, W], [-H / 2 + t / 2, 0, D, t, W], [0, W / 2 - t / 2, D, H, t], [0, -W / 2 + t / 2, D, H, t]].forEach(([y, z, dx, dy, dz]) => mesh(new THREE.BoxGeometry(dx, dy, dz), R.partMat, -D / 2, y, z, box));
+    // aba na boca
+    [[H / 2 + 0.04, 0, 0.05, 0.1, W + 0.2], [-H / 2 - 0.04, 0, 0.05, 0.1, W + 0.2], [0, W / 2 + 0.04, 0.05, H + 0.2, 0.1], [0, -W / 2 - 0.04, 0.05, H + 0.2, 0.1]].forEach(([y, z, dx, dy, dz]) => mesh(new THREE.BoxGeometry(dx, dy, dz), R.partMat, -D + 0.02, y, z, box));
+    // nervuras no fundo
+    [-0.4, 0.4].forEach(z => mesh(new THREE.BoxGeometry(0.06, H - 0.2, 0.05), R.partMat, -t - 0.03, 0, z, box, false));
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.85, H - 2 * t - 0.02, W - 2 * t - 0.02), R.coreMat); core.position.set(1.95, Y0, 0); core.castShadow = true;
+    const burns = [[H / 2, W / 2], [-H / 2, -W / 2], [H / 2, -W / 2]].map(([y, z]) => mesh(new THREE.SphereGeometry(0.07, 10, 8), R.burnMat, -D + 0.04, y * 0.96, z * 0.96, g, false));
+    return { fill: [{ o: box, mode: 'x' }], partX: -0.35, flash: [2.45, 1.95], burnMeshes: burns, cores: [core], ms: 2.75 };
+  },
+  engrenagem(g) {
+    const geo = new THREE.ExtrudeGeometry(gearShape(0.56, 0.46, 18, 0.12), { depth: 0.38, bevelEnabled: false, curveSegments: 16 });
+    geo.rotateY(-Math.PI / 2);
+    const fill = [], burns = [];
+    [0.72, -0.72].forEach(y => {
+      const gr = mesh(geo, R.partMat, 0, y, 0, g);
+      mesh(cylX(0.18, 0.5, 20), R.partMat, -0.19, 0, 0, gr, false); // cubo
+      fill.push({ o: gr, mode: 'yz' });
+      burns.push(mesh(new THREE.SphereGeometry(0.05, 8, 6), R.burnMat, -0.38, y + 0.5, 0.15, g, false));
+    });
+    runnerY(1.0, -0.2, 0, 0, g);
+    return { flat: true, fill, partX: -0.82, flash: [2.1, 1.4], burnMeshes: burns, cores: [], ms: 2.4 };
+  },
+  cabide(g) {
+    const sh = new THREE.Shape();
+    sh.moveTo(-1.2, -0.55); sh.lineTo(1.2, -0.55); sh.lineTo(1.2, -0.42); sh.lineTo(0.08, 0.38); sh.lineTo(-0.08, 0.38); sh.lineTo(-1.2, -0.42); sh.closePath();
+    const hole = new THREE.Path(); hole.moveTo(-0.92, -0.45); hole.lineTo(0, 0.2); hole.lineTo(0.92, -0.45); hole.closePath(); sh.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false }); geo.rotateY(-Math.PI / 2);
+    const body = new THREE.Group(); g.add(body);
+    mesh(geo, R.partMat, 0, 0, 0, body);
+    const pts = [];
+    pts.push(new THREE.Vector3(-0.06, 0.36, 0), new THREE.Vector3(-0.06, 0.62, 0));
+    for (let i = 0; i <= 16; i++) { const a = -Math.PI / 2 + (i / 16) * Math.PI * 1.25; pts.push(new THREE.Vector3(-0.06, 0.82 + Math.sin(a) * 0.2, Math.cos(a) * 0.2 - 0.0)); }
+    const hook = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.045, 8), R.partMat, 0, 0, 0, g);
+    const burns = [1.15, -1.15].map(z => mesh(new THREE.SphereGeometry(0.06, 8, 6), R.burnMat, -0.06, -0.5, z, g, false));
+    return { flat: true, fill: [{ o: body, mode: 'z' }, { o: hook, mode: 'yz' }], partX: -1.06, flash: [1.6, 2.55], burnMeshes: burns, cores: [], ms: 2.7, yOff: -0.15 };
+  }
+};
+let moldInfo = null;
+M3D.setMold = (k) => {
+  if (!M3D.ok || !BUILD[k]) return;
+  // limpa peça e núcleos
+  while (R.partG.children.length) R.partG.remove(R.partG.children[0]);
+  while (R.coreG.children.length) R.coreG.remove(R.coreG.children[0]);
+  const inner = new THREE.Group(); R.partG.add(inner);
+  const info = BUILD[k](inner);
+  inner.position.y = info.yOff || 0;
+  // canal de injeção (bucha) até o bico
+  info.sprue = mesh(cylX0(0.09, 0.82 - info.partX, 12), R.partMat, 0, 0, 0, R.partG);
+  info.flashM = mesh(new THREE.BoxGeometry(0.025, info.flash[0], info.flash[1]), R.partMat, -1.2 - info.partX, info.yOff || 0, 0, R.partG, false);
+  info.cores.forEach(c => { c.position.x -= 0; R.coreG.add(c); });
+  const f = info.ms / 2.6;
+  [R.moldMov, R.moldMovFace, R.moldFix].forEach(m => m.scale.set(1, f, f));
+  moldInfo = info;
+};
+function applyFill(fill) {
+  if (!moldInfo) return;
+  moldInfo.fill.forEach(({ o, mode }) => {
+    if (mode === 'x') o.scale.set(fill, 1, 1);
+    else if (mode === 'z') o.scale.set(1, 1, fill);
+    else { const k = 0.35 + 0.65 * fill; o.scale.set(1, k, k); }
+  });
+}
+
 const VIEWS = {
   geral: { p: [-3.0, 7.6, 17.0], t: [0.4, 2.3, 0], ref: 1.9 },
-  molde: { p: [-2.6, 5.4, 8.2], t: [-1.5, 3.4, 0], ref: 1.2 },
+  molde: { p: [-4.2, 6.4, 7.8], t: [-1.5, 3.3, 0], ref: 1.2 },
   injecao: { p: [3.8, 5.8, 9.0], t: [4.4, 3.5, 0], ref: 1.4 }
 };
 function viewPos(v) {
@@ -255,7 +354,7 @@ M3D.init = (el) => {
   const rs = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); };
   new ResizeObserver(rs).observe(el); rs();
   const g0 = viewPos(VIEWS.geral); camera.position.copy(g0.p); controls.target.copy(g0.t);
-  M3D.ok = true; return true;
+  M3D.ok = true; M3D._R = R; M3D._THREE = THREE; return true;
 };
 
 const cA = new THREE.Color(), cB = new THREE.Color('#ff7a1a');
@@ -296,28 +395,30 @@ M3D.frame = (S, MAT, PH, dt) => {
   const c = S.cyc;
   let showPart = false;
   if (c) { const k = PH[c.i].k; showPart = k !== 'fechar' && k !== 'avanco' && (k !== 'injecao' || S.fill > 0.005); }
-  R.partG.visible = showPart;
-  if (showPart) {
+  R.partG.visible = showPart && !!moldInfo;
+  if (showPart && moldInfo) {
     const Rr = c.R, k = PH[c.i].k;
     const fill = Math.max(0.02, Math.min(1, S.fill > 0 ? S.fill : Rr.fill));
-    R.part.scale.set(fill, 1, 1);
+    applyFill(fill);
     cA.set(m.col);
     if (Rr.defects.includes('degradacao')) cA.lerp(new THREE.Color('#9a6a1e'), 0.55);
     if (Rr.defects.includes('umidade')) cA.lerp(new THREE.Color('#ffffff'), 0.25);
     R.partMat.color.copy(cA).lerp(cB, S.partHeat * 0.6);
     R.partMat.emissiveIntensity = S.partHeat * 0.55;
     R.partMat.metalness = Rr.defects.includes('umidade') ? 0.35 : 0;
-    R.flash.visible = Rr.defects.includes('rebarba') && fill > 0.98 && k !== 'injecao';
-    R.burn.visible = Rr.defects.includes('queima') && fill > 0.95;
-    let x = -0.5 - 2.6 * (1 - S.platen), y = Y0, rz = 0, rx = 0;
+    moldInfo.flashM.visible = Rr.defects.includes('rebarba') && fill > 0.98 && k !== 'injecao';
+    const burn = Rr.defects.includes('queima') && fill > 0.95;
+    moldInfo.burnMeshes.forEach(b => b.visible = burn);
+    let x = moldInfo.partX - 2.6 * (1 - S.platen), y = Y0, rz = 0, rx = 0, ry = 0;
     if (S.eject >= 0) {
       x += 0.55 * Math.min(1, S.eject * 3);
       const f = Math.max(0, (S.eject - 0.3) / 0.7);
-      y = Y0 - f * f * 2.3; rz = f * 1.4; rx = f * 0.8;
+      y = Y0 - f * f * 2.3;
+      if (moldInfo.flat) { ry = -Math.min(1, S.eject * 2.2) * 1.15; rx = f * 0.5; rz = f * 0.35; } else { rz = f * 1.4; rx = f * 0.8; }
     }
-    R.partG.position.set(x, y, 0); R.partG.rotation.set(rx, 0, rz);
-    if (Rr.defects.includes('empenamento') && S.eject >= 0) R.part.scale.y = 1 - 0.18 * Math.min(1, S.eject * 2);
-    else R.part.scale.y = 1;
+    R.partG.position.set(x, y, 0); R.partG.rotation.set(rx, ry, rz);
+    const warp = Rr.defects.includes('empenamento') && S.eject >= 0 ? 1 - 0.18 * Math.min(1, S.eject * 2) : 1;
+    R.partG.children[0].scale.set(1, warp, 1);
   }
   // caixa de peças boas
   R.binFill.material.color.set(m.col);

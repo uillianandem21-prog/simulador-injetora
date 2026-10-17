@@ -8,6 +8,13 @@ App Android (APK) de treinamento que simula uma injetora de plástico de 150 t, 
 - Ciclo completo: fechar, avanço, injeção, recalque, resfriamento com dosagem, abrir e extração
 - Modos manual, semiautomático e automático; emergência e bloqueio de partida a frio
 - 5 materiais (PP, PEAD, ABS, PA6, PC) com janelas de processo, secagem e purga
+- 5 moldes, cada um com peça 3D e física própria (espessura, cavidades, área projetada, dificuldade de fluxo):
+  - Copo: 1 cavidade, 2,5 mm
+  - Tampa de rosca: 4 cavidades com canal em cruz, 1,2 mm, injeção rápida
+  - Caixa organizadora: 1 cavidade grande, 3,0 mm, exige força de fechamento alta
+  - Engrenagem: 2 cavidades, 4,0 mm, tolerância apertada e risco de rechupe
+  - Cabide: 1 cavidade, 2,0 mm, caminho de fluxo longo
+- Receita padrão calculada para cada combinação de material e molde (25 combinações)
 - Diagnóstico de 11 defeitos com causa e correção: falha, rebarba, rechupe, queima, degradação, umidade, empenamento, linhas de fluxo, contaminação, dosagem irregular e funil vazio
 - Curva de pressão, peso por ciclo, taxa de refugo e capacidade em peças por hora
 - Modo desafio: o processo é desajustado e o aluno precisa produzir 5 peças boas seguidas

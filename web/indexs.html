@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1215">
+<title>Simulador de Injetora</title>
+<style>
+:root{
+  --bg:#0f1215; --panel:#171b1f; --panel2:#1d2227; --line:#2a3137; --line2:#353d44;
+  --tx:#e4e7ea; --mut:#8d969e; --dim:#5d666e;
+  --amb:#f5a524; --amb2:#3a2c10; --ok:#3ccf7a; --ok2:#123522; --bad:#ef4b4b; --bad2:#3a1415; --inf:#4aa8ff;
+  --mono: ui-monospace, "Roboto Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --r:10px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.35;overscroll-behavior:none}
+body{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 10px 8px;display:flex;align-items:center;gap:8px}
+.brand{display:flex;flex-direction:column;line-height:1.1;min-width:0;flex:1}
+.brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand b{font-size:15px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand span{font-size:11px;color:var(--mut);font-family:var(--mono)}
+.chip{flex:none;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line2);white-space:nowrap}
+.led{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.led.ok{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.led.amb{background:var(--amb);box-shadow:0 0 6px var(--amb)}
+.led.bad{background:var(--bad);box-shadow:0 0 6px var(--bad)}
+.snd{flex:none;width:34px;height:30px;border-radius:8px;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;color:var(--tx)}
+.snd svg{width:18px;height:18px}
+.snd.off{color:var(--dim)}
+.sw{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.sw:first-of-type{border-top:0}
+.sw span{flex:1}
+.tg{width:44px;height:26px;border-radius:13px;background:var(--line2);position:relative;flex:none;transition:.2s}
+.tg::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#cfd5da;transition:.2s}
+.tg.on{background:var(--amb)}
+.tg.on::after{left:21px;background:#1a1205}
+.speed{flex:none;display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.speed button{padding:5px 8px;font-size:12px;font-family:var(--mono);color:var(--mut)}
+.speed button.on{background:var(--amb);color:#1a1205;font-weight:700}
+
+.machine{background:linear-gradient(#14181c,#101316);border-bottom:1px solid var(--line);position:relative}
+.m3d{position:relative;height:clamp(280px,50vh,480px);touch-action:none;overflow:hidden}
+.m3d canvas{display:block}
+.lbl3d-host{position:absolute;inset:0;pointer-events:none}
+.lbl3d{position:absolute;left:0;top:0;font:600 11px var(--mono);color:#fff;background:rgba(15,18,21,.72);border:1px solid rgba(255,255,255,.12);padding:2px 6px;border-radius:6px;white-space:nowrap;will-change:transform}
+.lbl3d.press{color:var(--amb);border-color:rgba(245,165,36,.4)}
+.lbl3d.door{font-family:system-ui;font-weight:600;color:#cfe6ff;border-color:rgba(140,190,235,.35)}
+.lbl3d.door.open{color:#1a1205;background:var(--amb);border-color:var(--amb)}
+.vbar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;z-index:2;overflow-x:auto;scrollbar-width:none}
+.vbar::-webkit-scrollbar{display:none}
+.vbar button{flex:none;padding:6px 10px;border-radius:8px;background:rgba(15,18,21,.82);border:1px solid var(--line2);font-size:12px;font-weight:600;color:var(--tx)}
+.vbar button.on{border-color:var(--amb);color:var(--amb)}
+.vbar .sp{flex:1}
+.nogl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mut)}
+.hint3d{position:absolute;top:8px;left:10px;font-size:11px;color:var(--dim);pointer-events:none;z-index:2}
+.phases{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:8px 12px 10px}
+.ph{font-size:10px;color:var(--dim);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph i{display:block;height:4px;border-radius:2px;background:var(--line);margin-bottom:4px;position:relative;overflow:hidden}
+.ph i b{position:absolute;inset:0;width:0;background:var(--amb)}
+.ph.done i b{width:100%;background:#7a5a1a}
+.ph.act{color:var(--amb)}
+
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.kpi{background:var(--panel);padding:8px 6px;text-align:center}
+.kpi small{display:block;font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.kpi b{font-size:16px}
+.kpi.ok b{color:var(--ok)} .kpi.bad b{color:var(--bad)}
+
+.alarm{display:none;margin:10px 12px 0;padding:9px 12px;border-radius:var(--r);background:var(--bad2);border:1px solid #6a2224;color:#ffb3b3;font-size:13px;gap:8px;align-items:flex-start}
+.alarm.show{display:flex}
+.alarm.warn{background:var(--amb2);border-color:#6a4d14;color:#ffd58a}
+.challenge{display:none;margin:10px 12px 0;padding:9px 12px;border-radius:var(--r);background:#10243a;border:1px solid #1f4670;color:#b5d8ff;font-size:13px}
+.challenge.show{display:block}
+
+nav.tabs{display:flex;gap:4px;padding:12px 12px 0;overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{padding:8px 12px;border-radius:8px;color:var(--mut);font-weight:600;font-size:13px;white-space:nowrap;border:1px solid transparent}
+nav.tabs button.on{background:var(--panel2);color:var(--tx);border-color:var(--line2)}
+section.tab{display:none;padding:10px 12px 16px}
+section.tab.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:600;display:flex;align-items:center;gap:8px}
+.card h3 .r{margin-left:auto;text-transform:none;letter-spacing:0;color:var(--dim);font-weight:500}
+
+.prm{padding:9px 0;border-top:1px solid var(--line)}
+.prm:first-of-type{border-top:0;padding-top:2px}
+.prm .top{display:flex;align-items:center;gap:8px}
+.prm .lb{flex:1;font-size:13px}
+.prm .lb small{display:block;color:var(--dim);font-size:11px}
+.prm .val{font-family:var(--mono);font-size:15px;font-weight:600;min-width:64px;text-align:right}
+.prm .val u{text-decoration:none;color:var(--mut);font-size:11px;font-weight:400;margin-left:2px}
+.step{width:32px;height:32px;border-radius:8px;background:var(--panel2);border:1px solid var(--line2);font-size:18px;line-height:1;color:var(--tx);flex:none}
+.step:active{background:var(--line2)}
+input[type=range]{width:100%;margin:8px 0 0;-webkit-appearance:none;appearance:none;height:4px;background:var(--line2);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--amb);border:3px solid #1a1205}
+.act{display:flex;gap:10px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--mut);margin-top:6px}
+.bar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden;position:relative}
+.bar b{position:absolute;left:0;top:0;bottom:0;background:var(--inf);border-radius:3px}
+
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:10px 14px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);font-weight:600;font-size:13px;flex:1;min-width:120px;text-align:center}
+.btn:active{background:var(--line2)}
+.btn.amb{background:var(--amb);color:#1a1205;border-color:var(--amb)}
+.btn.on{border-color:var(--amb);color:var(--amb)}
+.btn:disabled{opacity:.4}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.met{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.met small{display:block;color:var(--mut);font-size:11px}
+.met b{font-family:var(--mono);font-size:15px}
+.met.ok b{color:var(--ok)} .met.bad b{color:var(--bad)} .met.warn b{color:var(--amb)}
+
+.verdict{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--r);margin-bottom:10px;border:1px solid var(--line)}
+.verdict b{font-size:20px;letter-spacing:.04em}
+.verdict.ok{background:var(--ok2);border-color:#1f5a38;color:var(--ok)}
+.verdict.bad{background:var(--bad2);border-color:#6a2224;color:var(--bad)}
+.verdict.none{background:var(--panel);color:var(--mut)}
+.def{border-left:3px solid var(--bad);padding:8px 10px;background:var(--panel2);border-radius:0 8px 8px 0;margin-bottom:8px}
+.def b{display:block;color:#ffb3b3}
+.def p{margin:4px 0 0;font-size:12.5px;color:var(--mut)}
+.def p em{font-style:normal;color:var(--tx)}
+.chart{width:100%;height:160px;display:block}
+
+.mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.mat{text-align:left;padding:10px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2)}
+.mat.on{border-color:var(--amb);box-shadow:inset 0 0 0 1px var(--amb)}
+.mat b{display:block;font-size:15px}
+.molds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mold{text-align:left;padding:10px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);display:flex;gap:10px;align-items:center}
+.mold.on{border-color:var(--amb);box-shadow:inset 0 0 0 1px var(--amb)}
+.mold svg{width:40px;height:40px;flex:none;color:var(--amb)}
+.mold b{display:block;font-size:14px}
+.mold small{color:var(--mut);font-size:11.5px}
+.mat small{color:var(--mut);font-size:11.5px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td{padding:6px 0;border-top:1px solid var(--line)}
+td:last-child{text-align:right;font-family:var(--mono)}
+.manual{display:none}
+.manual.show{display:block}
+.hint{font-size:12px;color:var(--mut);margin:6px 0 0}
+
+footer.ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0b0d0f;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:auto auto;gap:6px}
+.cb{border-radius:10px;padding:9px 4px;font-weight:700;font-size:12.5px;background:var(--panel2);border:1px solid var(--line2);display:flex;flex-direction:column;align-items:center;gap:2px}
+.cb small{font-weight:500;font-size:10.5px;color:var(--mut)}
+.cb.on{border-color:var(--amb);color:var(--amb)}
+.cb.start{background:#173b26;border-color:#2b7a4b;color:#7ff0ad}
+.cb.stop{background:#2a2412;border-color:#6a5420;color:#ffd58a}
+.cb.es{background:#5a1214;border-color:var(--bad);color:#fff;grid-column:3;grid-row:1/3;border-radius:14px;font-size:13px;justify-content:center}
+.cb.es.tripped{background:var(--bad);animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.6}}
+.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%) translateY(20px);background:#222930;border:1px solid var(--line2);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:88vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (min-width:760px){
+  body{max-width:760px;margin:0 auto}
+  footer.ctl{max-width:760px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Injetora IS-150</b><span id="hdrMat">PP · Polipropileno</span></div>
+  <div class="chip"><span class="led" id="stLed"></span><span id="stTxt">Parada</span></div>
+  <button class="snd" id="btnSnd" aria-label="Som"></button>
+  <div class="speed" id="speed" aria-label="Velocidade da simulação">
+    <button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button>
+  </div>
+</header>
+
+<div class="machine">
+  <div class="m3d" id="m3d" aria-label="Injetora em 3D">
+    <div class="hint3d">Arraste para girar · pinça para zoom · dois dedos para mover</div>
+    <div class="vbar" id="vbar">
+      <button data-v="geral" class="on">Geral</button><button data-v="molde">Molde</button><button data-v="injecao">Injeção</button>
+      <span class="sp"></span>
+      <button id="btnCut" class="on">Corte</button><button id="btnDoor">Porta</button>
+    </div>
+  </div>
+  <div class="phases" id="phases"></div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><small>Ciclo</small><b class="num" id="kCycle">–</b></div>
+  <div class="kpi ok"><small>Boas</small><b class="num" id="kGood">0</b></div>
+  <div class="kpi bad"><small>Refugo</small><b class="num" id="kBad">0</b></div>
+  <div class="kpi"><small>Peso g</small><b class="num" id="kWeight">–</b></div>
+  <div class="kpi"><small>Colchão</small><b class="num" id="kCush">–</b></div>
+</div>
+
+<div class="alarm" id="alarm"><span class="led bad" style="margin-top:5px"></span><div id="alarmTxt"></div></div>
+<div class="challenge" id="chal"></div>
+
+<nav class="tabs" id="tabs">
+  <button data-t="proc" class="on">Processo</button>
+  <button data-t="temp">Temperaturas</button>
+  <button data-t="qual">Qualidade</button>
+  <button data-t="prod">Produção</button>
+  <button data-t="molde">Molde</button>
+  <button data-t="mat">Material</button>
+</nav>
+
+<section class="tab on" id="t-proc">
+  <div class="card manual" id="manual">
+    <h3>Comandos manuais</h3>
+    <div class="row">
+      <button class="btn" data-m="fechar">Fechar molde</button>
+      <button class="btn" data-m="abrir">Abrir molde</button>
+      <button class="btn" data-m="unidade">Avançar/Recuar unidade</button>
+      <button class="btn" data-m="dosar">Dosar</button>
+      <button class="btn" data-m="purgar">Purgar</button>
+    </div>
+    <p class="hint">Purgue o canhão após trocar de material para eliminar a contaminação.</p>
+  </div>
+  <div class="card"><h3>Injeção e recalque</h3><div id="pInj"></div></div>
+  <div class="card"><h3>Dosagem e resfriamento</h3><div id="pDos"></div></div>
+  <div class="card"><h3>Fechamento</h3><div id="pClamp"></div></div>
+  <div class="row"><button class="btn" id="btnRecipe">Carregar receita padrão</button></div>
+</section>
+
+<section class="tab" id="t-temp">
+  <div class="card">
+    <h3>Aquecimento <span class="r" id="meltTxt">Massa: –</span></h3>
+    <div class="row"><button class="btn" id="btnHeat2">Ligar aquecimento</button></div>
+    <p class="hint" id="winTxt"></p>
+  </div>
+  <div class="card"><h3>Canhão</h3><div id="pTemp"></div></div>
+  <div class="card"><h3>Termorregulador do molde</h3><div id="pMold"></div></div>
+</section>
+
+<section class="tab" id="t-qual">
+  <div class="verdict none" id="verdict"><b>Sem peças</b><span id="verdictSub">Rode um ciclo para avaliar a peça.</span></div>
+  <div id="defects"></div>
+  <div class="card"><h3>Diagnóstico do último ciclo</h3><div class="grid2" id="diag"></div></div>
+  <div class="card"><h3>Curva de pressão hidráulica <span class="r">bar × s</span></h3><canvas class="chart" id="chP" width="700" height="320"></canvas></div>
+</section>
+
+<section class="tab" id="t-prod">
+  <div class="card"><h3>Contadores</h3><div class="grid2" id="prodMet"></div></div>
+  <div class="card"><h3>Peso da peça por ciclo <span class="r" id="nomTxt">% do nominal</span></h3><canvas class="chart" id="chW" width="700" height="320"></canvas></div>
+  <div class="card"><h3>Defeitos acumulados</h3><div id="defCount"><p class="hint">Nenhum defeito registrado.</p></div></div>
+  <div class="card">
+    <h3>Som da máquina</h3>
+    <div class="sw"><span>Sons ligados</span><button class="tg" id="tgSnd" aria-label="Sons ligados"></button></div>
+    <div class="sw"><span>Avisos sonoros<br><small style="color:var(--dim)">bipes de porta, emergência, peça boa e refugo</small></span><button class="tg" id="tgAlert" aria-label="Avisos sonoros"></button></div>
+    <div class="prm" style="border-top:1px solid var(--line)"><div class="top"><div class="lb">Volume</div><div class="val" id="vVol"></div></div><input type="range" min="0" max="100" step="1" id="rVol" aria-label="Volume"></div>
+    <p class="hint">Os sons são gerados em tempo real: a bomba muda de tom com a pressão, o motor da rosca acompanha a rotação e cada movimento tem seu impacto.</p>
+  </div>
+  <div class="card">
+    <h3>Treinamento</h3>
+    <p class="hint" style="margin:0 0 10px">O desafio desajusta o processo de propósito. Descubra a causa e produza 5 peças boas seguidas.</p>
+    <div class="row"><button class="btn amb" id="btnChal">Iniciar desafio</button><button class="btn" id="btnReset">Zerar contadores</button></div>
+  </div>
+</section>
+
+<section class="tab" id="t-molde">
+  <div class="card"><h3>Selecione o molde</h3><div class="molds" id="molds"></div></div>
+  <div class="card"><h3>Ficha do molde <span class="r" id="moldName"></span></h3><p class="hint" id="moldDesc" style="margin:0 0 8px"></p><table id="moldTbl"></table></div>
+  <p class="hint">Ao trocar o molde, a receita é recalculada para o material atual. Cada molde muda a espessura, o número de cavidades, a área projetada e a dificuldade de preenchimento.</p>
+</section>
+
+<section class="tab" id="t-mat">
+  <div class="card"><h3>Selecione o material</h3><div class="mats" id="mats"></div></div>
+  <div class="card">
+    <h3>Preparação</h3>
+    <div class="grid2" style="margin-bottom:10px">
+      <div class="met" id="mDry"><small>Secagem</small><b>–</b></div>
+      <div class="met" id="mHop"><small>Funil</small><b>–</b></div>
+    </div>
+    <div class="row"><button class="btn" id="btnDry">Ligar secador</button><button class="btn" id="btnFill">Abastecer funil</button></div>
+  </div>
+  <div class="card"><h3>Janela de processo</h3><table id="matTbl"></table></div>
+</section>
+
+<footer class="ctl">
+  <button class="cb" id="btnHeat">Aquecimento<small id="heatSub">Desligado</small></button>
+  <button class="cb" id="btnMode">Modo<small id="modeSub">Semiautomático</small></button>
+  <button class="cb es" id="btnES">EMERGÊNCIA</button>
+  <button class="cb start" id="btnStart">INICIAR<small id="startSub">ciclo</small></button>
+  <button class="cb stop" id="btnStop">PARAR<small>fim do ciclo</small></button>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script src="sound.js"></script>
+<script src="scene3d.js"></script>
+<script>
+"use strict";
+/* ================= MATERIAIS ================= */
+const MAT={
+  PP:{dens:0.9,n:'Polipropileno',min:200,max:260,ideal:230,deg:290,mMin:20,mMax:60,mIdeal:40,visc:1.0,dry:false,freeze:4,cool:12,col:'#e9e4d4',
+      rec:{z1:190,z2:210,z3:225,z4:230,mold:40,dose:45,switchover:8,speed:70,pInj:900,pHold:450,tHold:5,tCool:14,rpm:120,back:60,clamp:80}},
+  PEAD:{dens:0.95,n:'Polietileno alta dens.',min:200,max:260,ideal:230,deg:300,mMin:20,mMax:50,mIdeal:30,visc:1.1,dry:false,freeze:4.5,cool:13,col:'#f2f2ee',
+      rec:{z1:190,z2:210,z3:225,z4:230,mold:30,dose:45,switchover:8,speed:70,pInj:950,pHold:480,tHold:5.5,tCool:15,rpm:110,back:60,clamp:80}},
+  ABS:{dens:1.05,n:'Acrilonitrila butadieno estireno',min:220,max:260,ideal:240,deg:280,mMin:50,mMax:80,mIdeal:60,visc:1.3,dry:true,freeze:5,cool:10,col:'#3c6fd1',
+      rec:{z1:210,z2:225,z3:235,z4:240,mold:60,dose:45,switchover:8,speed:60,pInj:1100,pHold:600,tHold:6,tCool:12,rpm:90,back:70,clamp:100}},
+  PA6:{dens:1.13,n:'Poliamida 6 (náilon)',min:240,max:280,ideal:260,deg:300,mMin:60,mMax:90,mIdeal:80,visc:0.8,dry:true,freeze:3.5,cool:9,col:'#efe6c8',
+      rec:{z1:230,z2:245,z3:255,z4:260,mold:80,dose:45,switchover:8,speed:80,pInj:900,pHold:500,tHold:4,tCool:11,rpm:100,back:60,clamp:80}},
+  PC:{dens:1.2,n:'Policarbonato',min:280,max:320,ideal:300,deg:340,mMin:80,mMax:110,mIdeal:90,visc:1.8,dry:true,freeze:6,cool:8,col:'#c9e3ec',
+      rec:{z1:270,z2:285,z3:295,z4:300,mold:90,dose:45,switchover:8,speed:50,pInj:1400,pHold:800,tHold:7,tCool:11,rpm:80,back:70,clamp:120}}
+};
+/* ================= MOLDES ================= */
+// vol: cm³ por cavidade · runner: cm³ do canal · area: cm² projetada total · t: espessura mm
+const MOLD={
+  copo:{n:'Copo',d:'Copo de parede média, 1 cavidade, injeção direta pelo fundo.',cav:1,vol:26.7,runner:0.5,area:120,t:2.5,flow:1.0,speedF:1.0,burnV:125,minV:20,sinkHf:0.6,fillMin:0.985},
+  tampa:{n:'Tampa de rosca',d:'Tampa fina com recartilhado, 4 cavidades com canal frio em cruz. Pede injeção rápida.',cav:4,vol:3.9,runner:3.0,area:70,t:1.2,flow:1.3,speedF:1.6,burnV:150,minV:40,sinkHf:0.5,fillMin:0.98},
+  caixa:{n:'Caixa organizadora',d:'Peça grande de 1 cavidade. Exige muita força de fechamento e dosagem longa.',cav:1,vol:66,runner:1.0,area:240,t:3.0,flow:1.1,speedF:1.0,burnV:120,minV:20,sinkHf:0.7,fillMin:0.985},
+  engrenagem:{n:'Engrenagem',d:'Peça técnica espessa, 2 cavidades. Tolerância apertada e propensa a rechupe.',cav:2,vol:6.7,runner:1.5,area:30,t:4.0,flow:0.9,speedF:0.8,burnV:110,minV:15,sinkHf:0.8,fillMin:0.99},
+  cabide:{n:'Cabide',d:'Peça longa e fina, 1 cavidade. Caminho de fluxo grande: falha nas pontas é comum.',cav:1,vol:31,runner:0.8,area:160,t:2.0,flow:1.7,speedF:1.4,burnV:145,minV:35,sinkHf:0.55,fillMin:0.985}
+};
+const MAX_CLAMP=150;
+const mdOf=k=>MOLD[k]||MOLD.copo;
+const volStroke=md=>1.35*(md.vol*md.cav+md.runner);   // mm de curso para encher a injeção inteira
+const areaT=md=>md.area*0.00102;                     // t por bar na cavidade
+const nominal=(mk,dk)=>mdOf(dk).vol*MAT[mk].dens;     // g por peça
+const shotW=(mk,dk)=>{const md=mdOf(dk);return (md.vol*md.cav+md.runner)*MAT[mk].dens};
+
+/* ================= PARÂMETROS ================= */
+const P={
+  dose:{l:'Curso de dosagem',h:'volume de material à frente da rosca',u:'mm',min:10,max:150,st:0.5},
+  switchover:{l:'Ponto de comutação',h:'posição da rosca que passa para recalque',u:'mm',min:0,max:40,st:0.5},
+  speed:{l:'Velocidade de injeção',u:'mm/s',min:5,max:160,st:1},
+  pInj:{l:'Pressão de injeção (limite)',u:'bar',min:200,max:2000,st:10},
+  pHold:{l:'Pressão de recalque',u:'bar',min:0,max:1500,st:10},
+  tHold:{l:'Tempo de recalque',u:'s',min:0,max:20,st:0.1},
+  tCool:{l:'Tempo de resfriamento',u:'s',min:1,max:60,st:0.5},
+  rpm:{l:'Rotação da rosca',u:'rpm',min:20,max:300,st:5},
+  back:{l:'Contrapressão',u:'bar',min:0,max:200,st:5},
+  clamp:{l:'Força de fechamento',h:'capacidade máxima 150 t',u:'t',min:20,max:150,st:5},
+  z1:{l:'Zona 1 · alimentação',u:'°C',min:20,max:360,st:1},
+  z2:{l:'Zona 2 · compressão',u:'°C',min:20,max:360,st:1},
+  z3:{l:'Zona 3 · dosagem',u:'°C',min:20,max:360,st:1},
+  z4:{l:'Bico',u:'°C',min:20,max:360,st:1},
+  mold:{l:'Temperatura do molde',u:'°C',min:10,max:140,st:1}
+};
+const GROUPS={pInj:['speed','pInj','switchover','pHold','tHold'],pDos:['dose','rpm','back','tCool'],pClamp:['clamp'],pTemp:['z1','z2','z3','z4'],pMold:['mold']};
+const ZONES=['z1','z2','z3','z4','mold'];
+
+const PH=[{k:'fechar',n:'Fechar'},{k:'avanco',n:'Avanço'},{k:'injecao',n:'Injeção'},{k:'recalque',n:'Recalque'},{k:'resfriamento',n:'Resfr.'},{k:'abrir',n:'Abrir'},{k:'extracao',n:'Extração'}];
+
+/* ================= DEFEITOS ================= */
+const DEF={
+  falha:{n:'Falha de injeção (peça incompleta)',c:'A cavidade não encheu: volume dosado insuficiente, pressão limite baixa ou massa fria e viscosa.',f:'Aumente o curso de dosagem ou reduza a comutação, suba a pressão de injeção ou a temperatura da massa.'},
+  rebarba:{n:'Rebarba',c:'A pressão na cavidade abriu o molde: força de fechamento baixa, sobrecompactação ou massa fluida demais.',f:'Aumente a força de fechamento, reduza a pressão de recalque ou comute mais cedo.'},
+  rechupe:{n:'Rechupe (chupado)',c:'Faltou compensar a contração: recalque fraco, curto demais ou sem colchão.',f:'Aumente pressão ou tempo de recalque e garanta um colchão de 3 a 6 mm.'},
+  queima:{n:'Queima (efeito diesel)',c:'O ar preso foi comprimido e queimou: velocidade de injeção alta demais ou massa muito quente.',f:'Reduza a velocidade de injeção ou a temperatura do bico.'},
+  degradacao:{n:'Degradação térmica',c:'A massa passou da temperatura de degradação do material e amarelou.',f:'Reduza as temperaturas do canhão para a janela do material.'},
+  umidade:{n:'Marcas prateadas (umidade)',c:'Material higroscópico injetado sem secagem: a água vira vapor na injeção.',f:'Ligue o secador e espere a secagem terminar antes de produzir.'},
+  empenamento:{n:'Empenamento',c:'A peça saiu quente demais e deformou: resfriamento curto ou molde muito quente.',f:'Aumente o tempo de resfriamento ou reduza a temperatura do molde.'},
+  fluxo:{n:'Linhas de fluxo e de solda',c:'A frente de fluxo esfriou cedo: massa ou molde frios, ou injeção lenta demais.',f:'Suba a temperatura da massa ou do molde e aumente a velocidade de injeção.'},
+  contaminacao:{n:'Contaminação de material',c:'Restos do material anterior ainda estão no canhão.',f:'No modo manual, faça purgas até zerar a contaminação.'},
+  dosagem:{n:'Dosagem irregular',c:'A zona de alimentação está quente demais e o material funde cedo, travando a entrada.',f:'Reduza a zona 1 para cerca de 30 °C abaixo da zona de dosagem.'},
+  vazio:{n:'Funil vazio',c:'Não havia material suficiente para dosar.',f:'Abasteça o funil.'}
+};
+
+/* ================= ESTADO ================= */
+const LS='injetora.v1';
+function deepClone(o){return JSON.parse(JSON.stringify(o))}
+const S={
+  mat:'PP',mold:'copo',set:deepClone(MAT.PP.rec),act:{z1:25,z2:25,z3:25,z4:25,mold:25},
+  heat:false,dryer:false,dryProg:0,contam:0,hopper:100,
+  mode:'semi',auto:false,stopReq:false,estop:false,door:true,simSpeed:1,
+  platen:0,unit:0,screw:0,fill:0,partHeat:0,eject:-1,purge:0,
+  cyc:null,anim:null,last:null,curve:[],
+  stats:{cycles:0,good:0,bad:0,weights:[],defs:{},t0:null,tProd:0},
+  chal:null
+};
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s){S.mat=s.mat||S.mat;S.mold=MOLD[s.mold]?s.mold:'copo';Object.assign(S.set,s.set||{});if(s.stats)S.stats=s.stats;S.dryProg=s.dryProg||0;S.hopper=s.hopper??100}}catch(e){}
+function save(){try{localStorage.setItem(LS,JSON.stringify({mat:S.mat,mold:S.mold,set:S.set,stats:S.stats,dryProg:S.dryProg,hopper:S.hopper}))}catch(e){}}
+
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(v,d=1)=>Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
+
+/* ================= MODELO DE PROCESSO ================= */
+function meltTemp(){return meltOf(S.act,S.set)}
+function meltOf(a,s){return 0.15*a.z2+0.3*a.z3+0.55*a.z4+s.speed*0.05+s.back*0.03+s.rpm*0.01}
+function evalCore(s,act,mk,dk,env){
+  const m=MAT[mk],md=mdOf(dk),melt=meltOf(act,s),moldT=act.mold,th=md.t/2.5;
+  const viscEff=m.visc*Math.exp(-(melt-m.ideal)/35)*(1+Math.max(0,m.mMin-moldT)/100);
+  const reqP=550*viscEff*md.flow*Math.pow(s.speed/60,0.35);
+  const pRatio=s.pInj/reqP;
+  const VS=volStroke(md);
+  const strokeInj=Math.max(0,s.dose-s.switchover);
+  const volFill=strokeInj/VS;
+  let fillInj=Math.min(volFill,pRatio>=1?1:Math.pow(pRatio,1.5));
+  const freeze=m.freeze*Math.pow(th,1.6)*(1+(moldT-m.mIdeal)/100);
+  const hf=Math.min(1,s.pHold/(0.5*reqP))*Math.min(1,s.tHold/freeze);
+  const cushion=Math.max(0,s.switchover-0.11*VS*hf);
+  let feedOk=true;
+  if(env.hopper<1){fillInj=Math.min(fillInj,0.3);feedOk=false}
+  let fill=fillInj>=0.9?Math.min(1,fillInj+(cushion>0?0.045*hf:0.01)):fillInj+0.01;
+  const effSpeed=s.speed*Math.min(1,pRatio);
+  const pPeak=Math.min(s.pInj,reqP*(volFill>1?1+(volFill-1)*3:1));
+  const overpack=Math.max(0,volFill-1);
+  const cavP=Math.max(0.45*Math.min(s.pInj,reqP)*(1+overpack*4),0.6*s.pHold*Math.min(1,fill));
+  const forceReq=cavP*areaT(md);
+  const reqCool=m.cool*th*th*(1+(moldT-m.mIdeal)/120)*(1+(melt-m.ideal)/300);
+  const doseRate=(s.rpm/10)*(1-s.back/250*0.5);
+  const tDose=s.dose/Math.max(0.5,doseRate);
+  const d=[];
+  const feedHot=act.z1>m.min-5;
+  if(!feedOk)d.push('vazio');
+  if(fill<md.fillMin)d.push('falha');
+  if(forceReq>s.clamp*0.92||(melt>m.max+10&&cavP>250&&forceReq>s.clamp*0.6))d.push('rebarba');
+  if(fill>=md.fillMin&&(hf<md.sinkHf||cushion<1))d.push('rechupe');
+  if(s.speed>md.burnV||melt>m.deg-10)d.push('queima');
+  if(melt>m.deg)d.push('degradacao');
+  if(m.dry&&env.dryProg<100)d.push('umidade');
+  if(s.tCool<reqCool*0.8||moldT>m.mMax+8)d.push('empenamento');
+  if(melt<m.min||moldT<m.mMin-5||s.speed<md.minV)d.push('fluxo');
+  if(env.contam>0)d.push('contaminacao');
+  if(feedHot)d.push('dosagem');
+  const nom=nominal(mk,dk);
+  let w=nom*Math.min(1,fill)*(1+0.015*(hf-0.7))*(1+overpack*0.02);
+  if(env.noise)w*=1+(Math.random()-0.5)*(feedHot?0.04:0.004);
+  const tInj=strokeInj/Math.max(1,effSpeed);
+  return {melt,moldT,viscEff,reqP,pRatio,volFill,fillInj,fill,hf,cushion,forceReq,cavP,pPeak,reqCool,tDose,tInj,freeze,w,nom,cav:md.cav,VS,defects:d};
+}
+function evaluate(){return evalCore(S.set,S.act,S.mat,S.mold,{hopper:S.hopper,dryProg:S.dryProg,contam:S.contam,noise:true})}
+const r10=v=>Math.round(v/10)*10, r05=v=>Math.round(v*2)/2, r01=v=>Math.round(v*10)/10;
+function recipe(mk,dk){
+  const m=MAT[mk],md=mdOf(dk),r=deepClone(m.rec),th=md.t/2.5,VS=volStroke(md);
+  r.switchover=clamp(r05(0.22*VS),4,40);
+  r.dose=clamp(r05(VS+r.switchover+1),10,150);
+  r.speed=clamp(Math.round(r.speed*md.speedF),5,160);
+  r.tHold=r01(m.freeze*Math.pow(th,1.6)*1.25);
+  r.tCool=r05(m.cool*th*th*1.15);
+  const env={hopper:100,dryProg:100,contam:0,noise:false};
+  r.clamp=MAX_CLAMP;
+  let e=evalCore(r,r,mk,dk,env);
+  r.pInj=clamp(r10(Math.max(e.reqP*1.5,600)),200,2000);
+  r.pHold=clamp(r10(e.reqP*0.8),0,1500);
+  e=evalCore(r,r,mk,dk,env);
+  r.clamp=clamp(Math.ceil(e.forceReq*1.25/5)*5,20,MAX_CLAMP);
+  return r;
+}
+function zonesReady(){return ZONES.every(z=>Math.abs(S.act[z]-S.set[z])<=15)}
+function interlocks(){
+  const a=[];
+  if(S.estop)a.push({t:'Emergência acionada. Toque em REARMAR para liberar a máquina.',bad:1,block:1});
+  if(!S.door)a.push({t:'Porta de segurança aberta. Feche a porta para movimentar a máquina.',bad:1,block:1});
+  if(!zonesReady())a.push({t:S.heat?'Aguardando temperaturas: o bloqueio de partida a frio fica ativo até todas as zonas chegarem a ±15 °C do ajuste.':'Aquecimento desligado. Ligue o aquecimento para liberar a injeção.',bad:0,block:1});
+  if(S.hopper<5)a.push({t:'Nível baixo no funil. Abasteça para continuar produzindo.',bad:0,block:0});
+  const m=MAT[S.mat];
+  if(m.dry&&S.dryProg<100)a.push({t:S.mat+' é higroscópico e ainda não foi seco ('+Math.floor(S.dryProg)+'%). As peças sairão com marcas de umidade.',bad:0,block:0});
+  if(S.contam>0)a.push({t:'Canhão contaminado pelo material anterior. Faça '+S.contam+' purga(s) no modo manual.',bad:0,block:0});
+  return a;
+}
+
+/* ================= CICLO ================= */
+function startCycle(){
+  if(S.cyc||S.anim)return;
+  const il=interlocks().filter(x=>x.block);
+  if(il.length){toast(il[0].t);S.auto=false;return}
+  if(S.screw<S.set.dose-0.5){ // pré-dosagem
+    runAnim('dosar',()=>startCycle());return;
+  }
+  const R=evaluate();
+  const durs={fechar:S.platen>=1?0.01:1.4*(1-S.platen)+0.01,avanco:S.unit>=1?0.01:0.5,injecao:Math.max(0.15,R.tInj),recalque:S.set.tHold,resfriamento:Math.max(S.set.tCool,R.tDose),abrir:1.3,extracao:0.9};
+  S.cyc={i:0,t:0,R,durs,total:0,screw0:S.screw,dosing:0};
+  S.curve=[];S.fill=0;S.partHeat=1;S.eject=-1;
+  if(!S.stats.t0)S.stats.t0=Date.now();
+}
+function endCycle(){
+  const c=S.cyc,R=c.R,st=S.stats;
+  st.cycles++;S.hopper=Math.max(0,S.hopper-shotW(S.mat,S.mold)*0.025);
+  const ok=R.defects.length===0;
+  ok?st.good+=R.cav:st.bad+=R.cav;
+  R.defects.forEach(k=>st.defs[k]=(st.defs[k]||0)+1);
+  st.weights.push(+(R.w/R.nom*100).toFixed(2));if(st.weights.length>60)st.weights.shift();
+  st.tProd+=c.total;
+  if(S.contam>0)S.contam--;
+  S.last={...R,ok,cycleTime:c.total,curve:S.curve.slice()};
+  if(S.chal){S.chal.cycles++;S.chal.streak=ok?S.chal.streak+1:0;if(S.chal.streak>=5){const t=S.chal;S.chal=null;S.auto=false;toast('Desafio concluído em '+t.cycles+' ciclos');}}
+  S.cyc=null;save();renderQual();renderProd();
+  if(S.mode==='auto'&&S.auto&&!S.stopReq){setTimeout(()=>{if(S.auto&&!S.cyc)startCycle()},150)}else{S.auto=false;S.stopReq=false}
+}
+function stepCycle(dt){
+  const c=S.cyc;if(!c)return;
+  if(S.estop||!S.door)return; // movimento pausado
+  const ph=PH[c.i].k,dur=c.durs[ph];
+  c.t+=dt;c.total+=dt;
+  const p=clamp(c.t/dur,0,1),R=c.R,s=S.set;
+  let pr=0;
+  if(ph==='fechar'){S.platen=Math.min(1,S.platen+dt/1.4)}
+  else if(ph==='avanco'){S.unit=Math.min(1,S.unit+dt/0.5)}
+  else if(ph==='injecao'){
+    S.screw=s.dose-(s.dose-s.switchover)*Math.min(p,R.pRatio>=1?1:1)*(R.volFill>1?Math.min(1,p*R.volFill):1);
+    S.fill=R.fillInj*p;
+    pr=Math.min(s.pInj,R.reqP)*Math.min(1,p*5)*(0.75+0.25*p);
+    if(R.volFill>1&&p>1/R.volFill)pr=R.pPeak;
+  }
+  else if(ph==='recalque'){S.screw=s.switchover-(s.switchover-R.cushion)*p;S.fill=R.fillInj+(R.fill-R.fillInj)*p;pr=s.pHold}
+  else if(ph==='resfriamento'){
+    const dp=clamp(c.t/R.tDose,0,1);S.screw=R.cushion+(s.dose-R.cushion)*dp;
+    S.partHeat=1-0.85*p;pr=dp<1?s.back:0;
+  }
+  else if(ph==='abrir'){S.platen=Math.max(0,1-p)}
+  else if(ph==='extracao'){S.eject=p}
+  if(ph==='injecao'||ph==='recalque'||ph==='resfriamento'){
+    const tt=(ph==='injecao'?0:ph==='recalque'?c.durs.injecao:c.durs.injecao+c.durs.recalque)+c.t;
+    if(!S.curve.length||tt-S.curve[S.curve.length-1][0]>0.04)S.curve.push([tt,pr]);
+  }
+  S.pressNow=pr;
+  if(c.t>=dur){c.t=0;c.i++;if(window.SND&&PH[c.i]&&PH[c.i].k==='extracao'){SND.fx('eject');setTimeout(()=>SND.fx('partDrop'),Math.max(60,600/S.simSpeed))}if(c.i>=PH.length){S.eject=-1;S.fill=0;endCycle()}}
+}
+/* ações manuais */
+function runAnim(type,done){
+  if(S.cyc||S.anim)return;
+  if(S.estop||!S.door){toast('Movimento bloqueado pela segurança');return}
+  const s=S.set;
+  if((type==='dosar'||type==='purgar')&&!zonesReady()){toast('Canhão frio: aguarde as temperaturas');return}
+  if(type==='purgar'&&S.unit>0){runAnim('unidade',()=>runAnim('purgar',done));return}
+  if(type==='purgar'&&S.screw<5){runAnim('dosar',()=>runAnim('purgar',done));return}
+  let from,to,dur,key;
+  if(type==='fechar'){key='platen';from=S.platen;to=1;dur=1.4*(1-from)+.05}
+  else if(type==='abrir'){key='platen';from=S.platen;to=0;dur=1.3*from+.05}
+  else if(type==='unidade'){key='unit';from=S.unit;to=S.unit>0.5?0:1;dur=0.5}
+  else if(type==='dosar'){key='screw';from=S.screw;to=s.dose;const r=(s.rpm/10)*(1-s.back/250*0.5);dur=Math.max(0.2,(to-from)/r)}
+  else if(type==='purgar'){key='screw';from=S.screw;to=0;dur=Math.max(0.6,from/40)}
+  S.anim={type,key,from,to,dur,t:0,done};
+  if(type==='purgar'&&window.SND)SND.fx('purge');
+}
+function stepAnim(dt){
+  const a=S.anim;if(!a)return;
+  if(S.estop||!S.door)return;
+  a.t+=dt;const p=clamp(a.t/a.dur,0,1);
+  S[a.key]=a.from+(a.to-a.from)*p;
+  if(a.type==='purgar')S.purge=p;
+  if(p>=1){
+    S.anim=null;
+    if(a.type==='purgar'){S.purge=0;S.hopper=Math.max(0,S.hopper-0.4);if(S.contam>0){S.contam--;toast(S.contam?'Purga feita. Faltam '+S.contam:'Canhão limpo')}else toast('Purga concluída')}
+    if(a.done)a.done();
+  }
+}
+
+/* ================= TÉRMICA ================= */
+function stepThermal(dt){
+  ZONES.forEach(z=>{
+    const target=S.heat?S.set[z]:25,cur=S.act[z];
+    const tau=z==='mold'?18:10, maxRate=z==='mold'?1.5:3.2;
+    let d=(target-cur)*(1-Math.exp(-dt/tau));
+    if(target>cur)d=Math.min(d,maxRate*dt);
+    S.act[z]=cur+d+(S.heat?(Math.random()-0.5)*0.05:0);
+  });
+  if(S.dryer&&S.dryProg<100){S.dryProg=Math.min(100,S.dryProg+dt*100/45);if(S.dryProg>=100){S.dryer=false;toast('Secagem concluída');save()}}
+}
+
+/* ================= CENA 3D ================= */
+function toggleDoor(){S.door=!S.door;toast(S.door?'Porta fechada':'Porta aberta: movimentos bloqueados')}
+let has3d=false;
+try{has3d=window.M3D&&M3D.init($('m3d'))}catch(e){has3d=false}
+if(!has3d){const d=document.createElement('div');d.className='nogl';d.textContent='Este aparelho não suporta gráficos 3D (WebGL). O simulador continua funcionando pelos painéis abaixo.';$('m3d').appendChild(d)}
+else M3D.onDoor=toggleDoor;
+$('vbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.v){if(has3d)M3D.setView(b.dataset.v);$('vbar').querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b))}
+  else if(b.id==='btnCut'&&has3d){M3D.setCut(!M3D.getCut());b.classList.toggle('on',M3D.getCut())}
+  else if(b.id==='btnDoor')toggleDoor();
+};
+
+/* ================= UI ================= */
+function buildParams(){
+  Object.entries(GROUPS).forEach(([g,keys])=>{
+    const host=$(g);host.innerHTML='';
+    keys.forEach(k=>{
+      const d=P[k],el=document.createElement('div');el.className='prm';
+      el.innerHTML=`<div class="top"><button class="step" data-d="-1" aria-label="Diminuir">−</button><div class="lb">${d.l}${d.h?`<small>${d.h}</small>`:''}</div><div class="val" id="v-${k}"></div><button class="step" data-d="1" aria-label="Aumentar">+</button></div><input type="range" min="${d.min}" max="${d.max}" step="${d.st}" id="r-${k}" aria-label="${d.l}">${ZONES.includes(k)?`<div class="act"><span>Real</span><div class="bar"><b id="b-${k}"></b></div><span id="a-${k}">–</span></div>`:''}`;
+      host.appendChild(el);
+      const r=el.querySelector('input');
+      r.addEventListener('input',()=>{S.set[k]=+r.value;showVal(k);save()});
+      el.querySelectorAll('.step').forEach(b=>{let iv;const go=()=>{S.set[k]=+clamp(S.set[k]+d.st*+b.dataset.d,d.min,d.max).toFixed(2);r.value=S.set[k];showVal(k)};
+        b.addEventListener('click',()=>{go();save()});
+        b.addEventListener('pointerdown',()=>{iv=setTimeout(function rep(){go();iv=setTimeout(rep,60)},400)});
+        ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(iv)));
+      });
+    });
+  });
+  syncParams();
+}
+function showVal(k){const d=P[k];$('v-'+k).innerHTML=fmt(S.set[k],d.st<1?(d.st<0.5?1:1):0)+`<u>${d.u}</u>`}
+function syncParams(){Object.keys(P).forEach(k=>{const r=$('r-'+k);if(r){r.value=S.set[k];showVal(k)}})}
+function buildPhases(){$('phases').innerHTML=PH.map((p,i)=>`<div class="ph" id="ph${i}"><i><b></b></i>${p.n}</div>`).join('')}
+function buildMats(){
+  $('mats').innerHTML=Object.entries(MAT).map(([k,m])=>`<button class="mat${k===S.mat?' on':''}" data-k="${k}"><b>${k}</b><small>${m.n}<br>${m.min}–${m.max} °C${m.dry?' · secar':''}</small></button>`).join('');
+  $('mats').querySelectorAll('.mat').forEach(b=>b.onclick=()=>selectMat(b.dataset.k));
+  renderMatInfo();
+}
+const MICON={
+  copo:'<path d="M10 8h20l-3 26H13z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>',
+  tampa:'<g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="6"/><circle cx="28" cy="12" r="6"/><circle cx="12" cy="28" r="6"/><circle cx="28" cy="28" r="6"/></g><path d="M18 12h4M18 28h4M12 18v4M28 18v4" stroke="currentColor" stroke-width="2"/>',
+  caixa:'<path d="M6 12h28v20H6z M6 12l5-5h18l5 5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>',
+  engrenagem:'<g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="20" cy="20" r="9"/><circle cx="20" cy="20" r="3"/><path d="M20 5v5M20 30v5M5 20h5M30 20h5M9.4 9.4l3.5 3.5M27.1 27.1l3.5 3.5M9.4 30.6l3.5-3.5M27.1 12.9l3.5-3.5"/></g>',
+  cabide:'<path d="M20 15c0-4 6-4 6-8s-6-4-6 0M20 15L4 31h32z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
+};
+function buildMolds(){
+  $('molds').innerHTML=Object.entries(MOLD).map(([k,d])=>`<button class="mold${k===S.mold?' on':''}" data-k="${k}"><svg viewBox="0 0 40 40" aria-hidden="true">${MICON[k]}</svg><span><b>${d.n}</b><small>${d.cav} cavidade${d.cav>1?'s':''} · ${fmt(d.t,1)} mm</small></span></button>`).join('');
+  $('molds').querySelectorAll('.mold').forEach(b=>b.onclick=()=>selectMold(b.dataset.k));
+  renderMoldInfo();
+}
+function renderMoldInfo(){
+  const d=mdOf(S.mold),r=recipe(S.mat,S.mold);
+  $('moldName').textContent=d.n;$('moldDesc').textContent=d.d;
+  $('moldTbl').innerHTML=`<tr><td>Cavidades</td><td>${d.cav}</td></tr><tr><td>Peso por peça (${S.mat})</td><td>${fmt(nominal(S.mat,S.mold),1)} g</td></tr><tr><td>Peso da injeção com canal</td><td>${fmt(shotW(S.mat,S.mold),1)} g</td></tr><tr><td>Espessura de parede</td><td>${fmt(d.t,1)} mm</td></tr><tr><td>Área projetada</td><td>${d.area} cm²</td></tr><tr><td>Curso para encher</td><td>${fmt(volStroke(d),1)} mm</td></tr><tr><td>Força recomendada (${S.mat})</td><td>${r.clamp} t</td></tr><tr><td>Resfriamento recomendado</td><td>${fmt(r.tCool,1)} s</td></tr><tr><td>Velocidade máxima sem queima</td><td>${d.burnV} mm/s</td></tr>`;
+  renderMatInfo&&$('hdrMat')&&($('hdrMat').textContent=S.mat+' · '+d.n+' · '+fmt(nominal(S.mat,S.mold),1)+' g');
+}
+function selectMold(k){
+  if(k===S.mold)return;
+  if(S.cyc||S.anim){toast('Aguarde o ciclo terminar para trocar o molde');return}
+  S.mold=k;S.set=recipe(S.mat,k);syncParams();buildMolds();renderMatInfo();save();
+  if(window.M3D&&M3D.ok)M3D.setMold(k,MOLD[k]);
+  S.last=null;renderQual();renderProd();
+  toast('Molde '+MOLD[k].n+' montado. Receita recalculada.');
+}
+function selectMat(k){
+  if(k===S.mat)return;
+  if(S.cyc||S.anim){toast('Aguarde o ciclo terminar');return}
+  const hot=S.act.z3>120;
+  S.mat=k;S.dryProg=0;S.dryer=false;S.hopper=100;S.contam=hot||S.stats.cycles>0?3:0;
+  S.set=recipe(k,S.mold);syncParams();buildMats();buildMolds();save();if(window.M3D&&M3D.ok)M3D.setMold(S.mold,MOLD[S.mold]);
+  toast('Material '+k+' carregado com a receita padrão'+(S.contam?'. Purgue o canhão 3 vezes.':''));
+}
+function renderMatInfo(){
+  const m=MAT[S.mat];
+  $('hdrMat').textContent=S.mat+' · '+mdOf(S.mold).n+' · '+fmt(nominal(S.mat,S.mold),1)+' g';
+  $('matTbl').innerHTML=`<tr><td>Temperatura da massa</td><td>${m.min}–${m.max} °C (ideal ${m.ideal})</td></tr><tr><td>Degradação a partir de</td><td>${m.deg} °C</td></tr><tr><td>Temperatura do molde</td><td>${m.mMin}–${m.mMax} °C</td></tr><tr><td>Secagem obrigatória</td><td>${m.dry?'Sim':'Não'}</td></tr><tr><td>Resfriamento de referência</td><td>${m.cool} s</td></tr><tr><td>Viscosidade relativa</td><td>${fmt(m.visc,1)}×</td></tr>`;
+  $('winTxt').textContent=`Janela do ${S.mat}: massa ${m.min}–${m.max} °C, molde ${m.mMin}–${m.mMax} °C. A temperatura da massa é estimada pelas zonas 2, 3 e bico, mais o calor de cisalhamento.`;
+}
+function setTab(t){document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));if(t==='qual')renderQual();if(t==='prod')renderProd()}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
+$('speed').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.simSpeed=+b.dataset.s;$('speed').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+
+function heatToggle(){S.heat=!S.heat;toast(S.heat?'Aquecimento ligado':'Aquecimento desligado')}
+$('btnHeat').onclick=heatToggle;$('btnHeat2').onclick=heatToggle;
+const MODES={manual:'Manual',semi:'Semiautomático',auto:'Automático'};
+$('btnMode').onclick=()=>{if(S.cyc){toast('Troque o modo com a máquina parada');return}const o=['manual','semi','auto'];S.mode=o[(o.indexOf(S.mode)+1)%3];S.auto=false;toast('Modo '+MODES[S.mode])};
+$('btnStart').onclick=()=>{
+  if(S.estop){toast('Rearme a emergência primeiro');return}
+  if(S.mode==='manual'){toast('No modo manual, use os comandos da aba Processo');setTab('proc');return}
+  if(S.mode==='auto')S.auto=true;
+  S.stopReq=false;
+  if(!S.cyc)startCycle();
+};
+$('btnStop').onclick=()=>{if(S.cyc){S.stopReq=true;S.auto=false;toast('A máquina para no fim do ciclo')}else{S.auto=false}};
+$('btnES').onclick=()=>{
+  if(!S.estop){S.estop=true;S.auto=false;if(S.cyc){S.stats.bad++;S.stats.cycles++;S.stats.defs.falha=(S.stats.defs.falha||0);}S.cyc=null;S.anim=null;S.fill=0;S.eject=-1;S.purge=0;S.pressNow=0;toast('Emergência acionada. Ciclo interrompido.')}
+  else{S.estop=false;toast('Máquina rearmada')}
+};
+$('manual').onclick=e=>{const b=e.target.closest('[data-m]');if(b)runAnim(b.dataset.m)};
+$('btnRecipe').onclick=()=>{S.set=recipe(S.mat,S.mold);syncParams();save();toast('Receita padrão: '+S.mat+' · '+mdOf(S.mold).n)};
+$('btnDry').onclick=()=>{if(!MAT[S.mat].dry){toast(S.mat+' não precisa de secagem');return}if(S.dryProg>=100){toast('Material já está seco');return}S.dryer=!S.dryer};
+$('btnFill').onclick=()=>{S.hopper=100;save();toast('Funil abastecido')};
+$('btnReset').onclick=()=>{S.stats={cycles:0,good:0,bad:0,weights:[],defs:{},t0:null,tProd:0};S.last=null;save();renderQual();renderProd();toast('Contadores zerados')};
+$('btnChal').onclick=()=>{
+  if(S.chal){S.chal=null;toast('Desafio cancelado');return}
+  const m=MAT[S.mat],base=recipe(S.mat,S.mold),s=deepClone(base);
+  const faults=[
+    ()=>{s.pInj=Math.round(s.pInj*0.45/10)*10},
+    ()=>{s.dose=r05(base.dose-0.15*volStroke(mdOf(S.mold)))},
+    ()=>{s.clamp=Math.max(20,Math.round(base.clamp*0.35/5)*5)},
+    ()=>{s.tHold=r01(base.tHold*0.15)},
+    ()=>{s.speed=Math.min(160,mdOf(S.mold).burnV+15)},
+    ()=>{s.tCool=r05(base.tCool*0.3)},
+    ()=>{s.z4=m.deg+15;s.z3=m.deg+5},
+    ()=>{s.z2=m.min-30;s.z3=m.min-25;s.z4=m.min-20},
+    ()=>{s.z1=m.max},
+    ()=>{s.dose=s.dose-s.switchover+1;s.switchover=1}
+  ];
+  const a=Math.floor(Math.random()*faults.length);let b=Math.floor(Math.random()*faults.length);if(b===a)b=(b+3)%faults.length;
+  faults[a]();if(Math.random()<0.6)faults[b]();
+  S.set=s;syncParams();S.chal={cycles:0,streak:0};save();
+  toast('Desafio iniciado: o processo foi desajustado');
+};
+
+/* ================= SOM ================= */
+const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+function renderSnd(){
+  if(!window.SND)return;
+  $('btnSnd').innerHTML=SND.on?ICON_ON:ICON_OFF;$('btnSnd').classList.toggle('off',!SND.on);
+  $('tgSnd').classList.toggle('on',SND.on);$('tgAlert').classList.toggle('on',SND.alerts);
+  $('rVol').value=Math.round(SND.vol*100);$('vVol').innerHTML=Math.round(SND.vol*100)+'<u>%</u>';
+}
+if(window.SND){
+  $('btnSnd').onclick=()=>{SND.unlock();SND.setOn(!SND.on);renderSnd();toast(SND.on?'Som ligado':'Som desligado')};
+  $('tgSnd').onclick=()=>{SND.unlock();SND.setOn(!SND.on);renderSnd()};
+  $('tgAlert').onclick=()=>{SND.setAlerts(!SND.alerts);renderSnd()};
+  $('rVol').oninput=e=>{SND.unlock();SND.setVol(e.target.value/100);if(!SND.on)SND.setOn(true);renderSnd()};
+  document.querySelectorAll('footer.ctl .cb, .vbar button, nav.tabs button').forEach(b=>b.addEventListener('click',()=>SND.fx('ui')));
+  renderSnd();SND.sync(S);
+}else $('btnSnd').style.display='none';
+
+/* render dinâmico */
+function renderLive(){
+  // status
+  let st='Parada',led='';
+  const il=interlocks();
+  if(S.estop){st='Emergência';led='bad'}
+  else if(S.cyc){st=PH[S.cyc.i].n==='Resfr.'?'Resfriando':PH[S.cyc.i].n;led='ok';if(!S.door){st='Pausada';led='amb'}}
+  else if(S.anim){st='Manual';led='amb'}
+  else if(il.some(x=>x.block)){st=S.heat?'Aquecendo':'Parada';led=S.heat?'amb':''}
+  else{st='Pronta';led='ok'}
+  S._ready=zonesReady();$('btnDoor').classList.toggle('on',!S.door);$('btnDoor').textContent=S.door?'Abrir porta':'Fechar porta';
+  $('stTxt').textContent=st;$('stLed').className='led '+led;
+  // alarmes
+  const al=il[0];
+  if(al&&!(S.cyc&&!al.block)){$('alarm').className='alarm show'+(al.bad?'':' warn');$('alarmTxt').textContent=al.t+(il.length>1?` (+${il.length-1})`:'')}
+  else $('alarm').className='alarm';
+  // fases
+  PH.forEach((p,i)=>{const e=$('ph'+i);const c=S.cyc;e.className='ph'+(c?(i<c.i?' done':i===c.i?' act':''):'');e.querySelector('b').style.width=c&&i===c.i?(clamp(c.t/c.durs[p.k],0,1)*100)+'%':''});
+  // kpis
+  const L=S.last;
+  $('kCycle').textContent=S.cyc?fmt(S.cyc.total,1):L?fmt(L.cycleTime,1):'–';
+  $('kGood').textContent=S.stats.good;$('kBad').textContent=S.stats.bad;
+  $('kWeight').textContent=L?fmt(L.w,2):'–';$('kCush').textContent=L?fmt(L.cushion,1):'–';
+  // botões
+  $('btnHeat').classList.toggle('on',S.heat);$('heatSub').textContent=S.heat?(zonesReady()?'Na temperatura':'Aquecendo'):'Desligado';
+  $('btnHeat2').textContent=S.heat?'Desligar aquecimento':'Ligar aquecimento';$('btnHeat2').classList.toggle('on',S.heat);
+  $('modeSub').textContent=MODES[S.mode];
+  $('startSub').textContent=S.mode==='auto'?(S.auto?'produzindo':'contínuo'):S.mode==='semi'?'um ciclo':'use comandos';
+  $('btnES').textContent=S.estop?'REARMAR':'EMERGÊNCIA';$('btnES').classList.toggle('tripped',S.estop);
+  $('manual').classList.toggle('show',S.mode==='manual');
+  // temperaturas
+  ZONES.forEach(z=>{const a=$('a-'+z);if(!a)return;const v=S.act[z],s=S.set[z];a.textContent=Math.round(v)+' °C';const b=$('b-'+z);b.style.width=clamp(v/Math.max(1,s)*100,0,100)+'%';b.style.background=Math.abs(v-s)<=15?'var(--ok)':'var(--inf)'});
+  const mt=meltTemp(),m=MAT[S.mat];
+  $('meltTxt').textContent='Massa: '+Math.round(mt)+' °C';$('meltTxt').style.color=mt<m.min||mt>m.max?'var(--amb)':'var(--ok)';
+  // material
+  $('mDry').innerHTML=`<small>Secagem</small><b>${m.dry?(S.dryProg>=100?'Seco':Math.floor(S.dryProg)+'%'+(S.dryer?' · secando':'')):'Não precisa'}</b>`;
+  $('mDry').className='met '+(m.dry?(S.dryProg>=100?'ok':'warn'):'');
+  $('mHop').innerHTML=`<small>Funil</small><b>${Math.round(S.hopper)}%</b>`;$('mHop').className='met '+(S.hopper<10?'bad':S.hopper<30?'warn':'');
+  $('btnDry').textContent=S.dryer?'Desligar secador':'Ligar secador';$('btnDry').classList.toggle('on',S.dryer);
+  // desafio
+  const ch=$('chal');
+  if(S.chal){ch.className='challenge show';ch.textContent=`Desafio ativo: ${S.chal.streak}/5 peças boas seguidas · ${S.chal.cycles} ciclos. Veja o diagnóstico na aba Qualidade.`;$('btnChal').textContent='Cancelar desafio'}
+  else{ch.className='challenge';$('btnChal').textContent='Iniciar desafio'}
+}
+function renderQual(){
+  const L=S.last;
+  if(!L){$('verdict').className='verdict none';$('verdict').innerHTML='<b>Sem peças</b><span>Rode um ciclo para avaliar a peça.</span>';$('defects').innerHTML='';$('diag').innerHTML='';drawCurve([]);return}
+  $('verdict').className='verdict '+(L.ok?'ok':'bad');
+  $('verdict').innerHTML=L.ok?`<b>PEÇA BOA</b><span>Peso ${fmt(L.w,2)} g · ciclo ${fmt(L.cycleTime,1)} s</span>`:`<b>REFUGO</b><span>${L.defects.length} defeito(s) encontrado(s)</span>`;
+  $('defects').innerHTML=L.defects.map(k=>`<div class="def"><b>${DEF[k].n}</b><p>${DEF[k].c}</p><p><em>Como corrigir:</em> ${DEF[k].f}</p></div>`).join('');
+  const s=S.set,m=MAT[S.mat];
+  const mets=[
+    ['Preenchimento',fmt(L.fill*100,1)+' %',L.fill>=0.985?'ok':'bad'],
+    ['Temp. da massa',Math.round(L.melt)+' °C',L.melt<m.min||L.melt>m.max?'warn':'ok'],
+    ['Pressão necessária',Math.round(L.reqP)+' bar',L.pRatio>=1?'ok':'bad'],
+    ['Pressão disponível',Math.round(s.pInj)+' bar',L.pRatio>=1?'ok':'bad'],
+    ['Força necessária',fmt(L.forceReq,0)+' t',L.forceReq>s.clamp*0.92?'bad':'ok'],
+    ['Força ajustada',fmt(s.clamp,0)+' t',L.forceReq>s.clamp*0.92?'bad':''],
+    ['Colchão',fmt(L.cushion,1)+' mm',L.cushion<1?'bad':L.cushion>10?'warn':'ok'],
+    ['Eficácia do recalque',Math.round(L.hf*100)+' %',L.hf<0.6?'bad':'ok'],
+    ['Resfr. necessário',fmt(L.reqCool,1)+' s',s.tCool<L.reqCool*0.8?'bad':'ok'],
+    ['Tempo de dosagem',fmt(L.tDose,1)+' s',L.tDose>s.tCool?'warn':'ok'],
+    ['Congelamento do ponto de injeção',fmt(L.freeze,1)+' s',''],
+    ['Tempo de injeção',fmt(L.tInj,2)+' s',''],
+    ['Peças por ciclo',L.cav+(L.cav>1?' cavidades':' cavidade'),''],
+    ['Peso / nominal',fmt(L.w,2)+' / '+fmt(L.nom,2)+' g',L.fill>=mdOf(S.mold).fillMin?'ok':'bad']
+  ];
+  $('diag').innerHTML=mets.map(([a,b,c])=>`<div class="met ${c}"><small>${a}</small><b>${b}</b></div>`).join('');
+  drawCurve(L.curve);
+}
+function setupChart(c){const ctx=c.getContext('2d');const W=c.width,H=c.height;ctx.clearRect(0,0,W,H);ctx.font='20px ui-monospace,monospace';return{ctx,W,H}}
+function drawCurve(pts){
+  const {ctx,W,H}=setupChart($('chP'));const pl=70,pb=36,pt=14,pr=14;
+  const tmax=pts.length?Math.max(2,pts[pts.length-1][0]):10,pmax=Math.max(500,...pts.map(p=>p[1]))*1.15;
+  ctx.strokeStyle='#2a3137';ctx.fillStyle='#5d666e';ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=pt+(H-pt-pb)*i/4;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();ctx.textAlign='right';ctx.fillText(Math.round(pmax*(1-i/4)),pl-8,y+7)}
+  for(let i=0;i<=4;i++){const x=pl+(W-pl-pr)*i/4;ctx.textAlign=i===4?'right':'center';ctx.fillText(fmt(tmax*i/4,1),x,H-8)}
+  if(!pts.length){ctx.fillText('Sem dados',W/2,H/2);return}
+  const X=t=>pl+(W-pl-pr)*t/tmax,Y=p=>pt+(H-pt-pb)*(1-p/pmax);
+  ctx.beginPath();pts.forEach(([t,p],i)=>i?ctx.lineTo(X(t),Y(p)):ctx.moveTo(X(t),Y(p)));
+  ctx.strokeStyle='#f5a524';ctx.lineWidth=3;ctx.stroke();
+  ctx.lineTo(X(pts[pts.length-1][0]),Y(0));ctx.lineTo(X(0),Y(0));ctx.closePath();ctx.fillStyle='rgba(245,165,36,.12)';ctx.fill();
+  // marca comutação
+  const L=S.last;if(L){const tc=L.tInj;ctx.setLineDash([6,6]);ctx.strokeStyle='#4aa8ff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(tc),pt);ctx.lineTo(X(tc),H-pb);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#4aa8ff';ctx.textAlign='left';ctx.fillText('comutação',X(tc)+6,pt+20)}
+}
+function drawWeights(){
+  const {ctx,W,H}=setupChart($('chW'));const pl=70,pb=36,pt=14,pr=14;const ws=S.stats.weights;
+  const lo=Math.min(90,...ws)-1,hi=Math.max(103,...ws)+0.5;
+  const X=i=>pl+(W-pl-pr)*(ws.length<2?0.5:i/(ws.length-1)),Y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+  ctx.strokeStyle='#2a3137';ctx.fillStyle='#5d666e';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*(1-i/4),y=Y(v);ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();ctx.textAlign='right';ctx.fillText(fmt(v,1),pl-8,y+7)}
+  const fm=mdOf(S.mold).fillMin*100;ctx.fillStyle='rgba(60,207,122,.10)';ctx.fillRect(pl,Y(101),W-pl-pr,Y(fm)-Y(101));
+  if(!ws.length){ctx.textAlign='center';ctx.fillText('Sem dados',W/2,H/2);return}
+  ctx.beginPath();ws.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));ctx.strokeStyle='#4aa8ff';ctx.lineWidth=3;ctx.stroke();
+  ws.forEach((v,i)=>{ctx.beginPath();ctx.arc(X(i),Y(v),5,0,7);ctx.fillStyle=v>=fm?'#3ccf7a':'#ef4b4b';ctx.fill()});
+}
+function renderProd(){
+  const st=S.stats,rate=st.cycles?st.bad/st.cycles*100:0,avg=st.cycles?st.tProd/st.cycles:0;
+  const mets=[['Ciclos',st.cycles,''],['Taxa de refugo',fmt(rate,1)+' %',rate>5?'bad':st.cycles?'ok':''],['Peças boas',st.good,'ok'],['Refugo',st.bad,st.bad?'bad':''],['Ciclo médio',avg?fmt(avg,1)+' s':'–',''],['Capacidade',avg?Math.round(3600/avg*mdOf(S.mold).cav)+' pç/h':'–','']];
+  $('nomTxt').textContent='% do nominal ('+fmt(nominal(S.mat,S.mold),1)+' g)';
+  $('prodMet').innerHTML=mets.map(([a,b,c])=>`<div class="met ${c}"><small>${a}</small><b>${b}</b></div>`).join('');
+  const d=Object.entries(st.defs).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const mx=d.length?d[0][1]:1;
+  $('defCount').innerHTML=d.length?d.map(([k,v])=>`<div style="margin:6px 0"><div style="display:flex;font-size:12.5px"><span>${DEF[k].n}</span><span class="num" style="margin-left:auto">${v}</span></div><div class="bar" style="margin-top:4px"><b style="width:${v/mx*100}%;background:var(--bad)"></b></div></div>`).join(''):'<p class="hint">Nenhum defeito registrado.</p>';
+  drawWeights();
+}
+
+/* ================= LOOP ================= */
+let lt=performance.now(),uiT=0;
+function loop(now){
+  const raw=Math.min(0.1,(now-lt)/1000);lt=now;const dt=raw*S.simSpeed;
+  stepThermal(dt);stepAnim(dt);stepCycle(dt);
+  if(has3d)M3D.frame(S,MAT,PH,raw);
+  if(window.SND)SND.update(S,PH,raw);
+  uiT+=raw;if(uiT>0.12){uiT=0;renderLive()}
+  requestAnimationFrame(loop);
+}
+if(!localStorage.getItem(LS))S.set=recipe(S.mat,S.mold);
+if(has3d)M3D.setMold(S.mold,MOLD[S.mold]);
+buildParams();buildPhases();buildMats();buildMolds();renderQual();renderProd();renderLive();
+requestAnimationFrame(loop);
+setInterval(save,5000);
+</script>
+</body>
+</html>
